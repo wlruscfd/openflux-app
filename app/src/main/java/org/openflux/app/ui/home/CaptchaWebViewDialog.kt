@@ -296,6 +296,18 @@ fun CaptchaWebViewDialog(
         // each iteration of the multi-guest flow is a fresh guest: wipe and re-register.
         // Saved jars slide themselves on their owners (the script reloads the page with them),
         // so wiping here does not kill the sessions already handed out.
+        if (conferenceMode) {
+            // Bitrix keeps the guest identity in DOM storage, not only in cookies: without a
+            // full wipe every iteration rejoins as the SAME participant and the node's worker
+            // holding that identity kicks us (the ws close 1000 war). Wipe on every run, not
+            // just between iterations, so a re-run cannot re-capture an already handed-out guest.
+            val cm = CookieManager.getInstance()
+            cm.removeAllCookies(null)
+            cm.flush()
+            android.webkit.WebStorage.getInstance().deleteAllData()
+            webView.clearCache(true)
+            Log.i(TAG, "guest storage wiped for a fresh identity (sessionKey=$sessionKey)")
+        }
         val proxy = if (conferenceMode) null else proxyHostPort
         if (proxy != null) {
             val cut = proxy.lastIndexOf(':')
