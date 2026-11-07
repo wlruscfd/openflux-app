@@ -40,6 +40,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.openflux.app.data.CookiePushClient
@@ -664,6 +665,7 @@ fun ProfileEditScreen(
                 onStopTunnelAfterCookies()
             },
             onSolved = { tokens, resolvedUrl ->
+                guestFlowFor = null
                 scope.launch {
                     val existing = target.guestTokens.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
                     val lines = (existing + tokens).distinct()
@@ -680,10 +682,11 @@ fun ProfileEditScreen(
                             app = app,
                             resolvedUrl = resolvedUrl,
                         )
-                        guestFlowFor = null
                         onStopTunnelAfterCookies()
                     } else {
+                        delay(1500)
                         guestSessionKey++
+                        guestFlowFor = updated
                     }
                 }
             },

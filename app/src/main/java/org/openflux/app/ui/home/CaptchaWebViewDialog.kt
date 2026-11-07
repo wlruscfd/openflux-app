@@ -321,14 +321,16 @@ fun CaptchaWebViewDialog(
                 probeText = "proxyError=${it.message}"
             }
         }
-        webView.loadUrl("https://api.ipify.org/")
-        delay(2500)
-        val egress = runCatching {
-            evalJs("(function () { return document.body ? document.body.innerText : ''; })()")
-        }.getOrDefault("")
-        if (egress.isNotBlank() && egress.length < 60) {
-            probeText = "egress=$egress"
-            Log.i(TAG, "egress ip = $egress")
+        if (!conferenceMode) {
+            webView.loadUrl("https://api.ipify.org/")
+            delay(2500)
+            val egress = runCatching {
+                evalJs("(function () { return document.body ? document.body.innerText : ''; })()")
+            }.getOrDefault("")
+            if (egress.isNotBlank() && egress.length < 60) {
+                probeText = "egress=$egress"
+                Log.i(TAG, "egress ip = $egress")
+            }
         }
         webView.loadUrl(docUrl)
         var pollCount = 0
