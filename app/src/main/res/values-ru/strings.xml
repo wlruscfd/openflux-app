@@ -278,7 +278,10 @@
     <string name="home_socks5_hint">Укажите этот адрес в настройках прокси нужного приложения — через него пойдёт трафик только этого приложения, в отличие от полного VPN-режима.</string>
     <string name="captcha_dialog_title">Решите проверку, чтобы продолжить</string>
     <string name="captcha_dialog_continue">Продолжить</string>
-    <string name="captcha_dialog_wbv_hint">Яндекс проверяет вас в фоне. Ничего делать не нужно - окно закроется само, пустая страница здесь это нормально.</string>
+    <string name="captcha_dialog_wbv_hint">Гость конференции добавляется сам - окно закроется, когда он войдёт.</string>
+    <string name="captcha_dialog_conference_hint">Гость конференции добавится сам - окно закроется, когда он войдёт.</string>
+    <string name="captcha_dialog_conference_joining">Входим гостем…</string>
+    <string name="captcha_dialog_conference_captured">Гость добавлен</string>
 	<string name="deploy_keys_edit_enabled">Включён</string>
 	<string name="deploy_keys_edit_cancel">Отмена</string>
 	<string name="deploy_refresh">Обновить</string>

@@ -281,7 +281,10 @@
     <string name="home_socks5_hint">Point an app\'s proxy settings at this address - only that app\'s traffic goes through it, unlike full VPN mode.</string>
     <string name="captcha_dialog_title">Solve the check to continue</string>
     <string name="captcha_dialog_continue">Continue</string>
-    <string name="captcha_dialog_wbv_hint">Wait for the check to load. If it stays blank, close it and pick another profile.</string>
+    <string name="captcha_dialog_wbv_hint">The conference guest joins on its own - the window closes once it is in.</string>
+    <string name="captcha_dialog_conference_hint">The conference guest joins on its own - the window closes once it is in.</string>
+    <string name="captcha_dialog_conference_joining">Joining as a guest…</string>
+    <string name="captcha_dialog_conference_captured">Guest added</string>
 	<string name="deploy_refresh">Refresh</string>
 	<string name="deploy_detail_tab_stats">Traffic</string>
 	<string name="deploy_keys_updated">Key updated</string>

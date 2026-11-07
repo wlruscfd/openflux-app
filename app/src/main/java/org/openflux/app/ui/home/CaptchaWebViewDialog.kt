@@ -100,6 +100,24 @@ private val READY_JS = """
 })();
 """
 
+private const val HTML_TOKENS_JS = """
+(function () {
+  var t = (document.documentElement.innerHTML.match(/eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) || []);
+  var u = ''; var c = '';
+  for (var i = 0; i < t.length; i++) {
+    var p = t[i].split('.')[1];
+    while (p.length % 4) p += '=';
+    try {
+      var d = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')));
+      if (d.userId !== undefined && !u && d.userId !== 0) u = t[i];
+      if (d.portalId !== undefined && !c) c = t[i];
+    } catch (e) {}
+  }
+  if (!u || !c) return '';
+  return u + '|' + c;
+})()
+"""
+
 private const val CONFERENCE_SETUP_JS = """
 (function () {
   if (window.__ofxHooks) return 'already';
@@ -164,6 +182,7 @@ private const val CONFERENCE_SETUP_JS = """
         inp.dispatchEvent(new Event('input', { bubbles: true }));
         await sleep(400);
         jb.click();
+        setTimeout(function () { location.reload(); }, 4000);
         return;
       }
       await sleep(1000);
@@ -192,6 +211,8 @@ fun CaptchaWebViewDialog(
     sessionKey: Int = 0,
 ) {
     val context = LocalContext.current
+    val guestStateJoining = stringResource(R.string.captcha_dialog_conference_joining)
+    val guestStateCaptured = stringResource(R.string.captcha_dialog_conference_captured)
     var challengeSolved by remember(docUrl, sessionKey) { mutableStateOf(false) }
     var probeText by remember(docUrl, sessionKey) { mutableStateOf("starting") }
 
@@ -321,9 +342,6 @@ fun CaptchaWebViewDialog(
                 Log.i(TAG, "probe $shown")
             }
             runCatching { evalJs(ACCEPT_CONSENT_JS) }
-            val solved = runCatching { evalJs(READY_JS) == "true" }.getOrDefault(false)
-            if (!solved) continue
-
             if (conferenceMode) {
                 val captured = runCatching { evalJs("(function () { return window.__ofx ? JSON.stringify(window.__ofx) : ''; })()") }
                     .getOrDefault("")
@@ -333,13 +351,24 @@ fun CaptchaWebViewDialog(
                         org.optString("userToken") + "|" + org.optString("callToken")
                     }.getOrDefault("")
                     if (ofx.length > 40 && !ofx.endsWith("|")) {
+                        probeText = guestStateCaptured
                         challengeSolved = true
                         onSolved(ofx, webView.url.orEmpty())
                         return@LaunchedEffect
                     }
                 }
-                return@LaunchedEffect
+                val fromHtml = runCatching { evalJs(HTML_TOKENS_JS) }.getOrDefault("")
+                if (fromHtml.length > 80 && !fromHtml.endsWith("|")) {
+                    probeText = guestStateCaptured
+                    challengeSolved = true
+                    onSolved(fromHtml, webView.url.orEmpty())
+                    return@LaunchedEffect
+                }
+                if (pollCount % 8 == 4) probeText = guestStateJoining
+                continue
             }
+            val solved = runCatching { evalJs(READY_JS) == "true" }.getOrDefault(false)
+            if (!solved) continue
             val cookies = collectCookies()
             if (cookies.isNotBlank()) {
                 challengeSolved = true
@@ -422,7 +451,10 @@ fun CaptchaWebViewDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = stringResource(R.string.captcha_dialog_wbv_hint),
+                        text = stringResource(
+                            if (conferenceMode) R.string.captcha_dialog_conference_hint
+                            else R.string.captcha_dialog_wbv_hint,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 12.dp),
