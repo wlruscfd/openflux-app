@@ -317,6 +317,13 @@
     <string name="profile_edit_refresh_doc_running">Обновляю...</string>
     <string name="profile_edit_send_cookies">Передать куки на exit-ноду</string>
     <string name="profile_edit_add_guest">Добавить гостя конференции (поток)</string>
+    <string name="profile_edit_refresh_phone_session">Обновить сессию телефона</string>
+    <string name="profile_edit_push_node_session">Обновить сессию узла</string>
+    <string name="profile_edit_node_session_hint">Сессия узла создаётся на компьютере: откройте там ссылку конференции, войдите один раз, возьмите userToken и callToken из исходника страницы и вставьте сюда.</string>
+    <string name="profile_edit_node_session_title">Сессия узла</string>
+    <string name="profile_edit_node_session_dialog_hint">Вставьте токены гостя с компьютера: userToken|callToken</string>
+    <string name="profile_edit_node_session_label">userToken|callToken</string>
+    <string name="profile_edit_node_session_push">Отправить на узел</string>
     <string name="profile_edit_guest_count_title">Сколько гостевых потоков?</string>
     <string name="profile_edit_guest_count_hint">Каждый гость один раз входит в конференцию и добавляет ~4 Мбит/с для узла. Первый гость — этот телефон.</string>
     <string name="profile_edit_guest_count_label">Количество потоков</string>
