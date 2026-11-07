@@ -11,6 +11,7 @@ data class ProfileHealth(
     val lastSuccessAt: Long,
     val lastFailureAt: Long,
     val lastFailureReason: String,
+    val latencyMs: Long = 0,
 )
 
 private const val PREFS = "profile_health"
@@ -19,6 +20,7 @@ private const val K_FAIL = "fail"
 private const val K_LAST_OK = "lastOk"
 private const val K_LAST_FAIL = "lastFail"
 private const val K_REASON = "reason"
+private const val K_LATENCY = "latency"
 
 /** A profile that failed inside this window is skipped rather than retried first. */
 private const val COOLDOWN_MS = 5 * 60 * 1000L
@@ -34,9 +36,18 @@ class ProfileHealthStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _health = MutableStateFlow(loadAll())
 
+
+
     val health: StateFlow<Map<String, ProfileHealth>> = _health.asStateFlow()
 
     fun of(profileId: String): ProfileHealth? = _health.value[profileId]
+
+    fun recordLatency(profileId: String, latencyMs: Long) {
+        val h = _health.value[profileId] ?: ProfileHealth(0, 0, 0, 0, "")
+        val updated = h.copy(latencyMs = latencyMs, lastSuccessAt = System.currentTimeMillis())
+        _health.value = _health.value + (profileId to updated)
+        persist(profileId, updated)
+    }
 
     fun recordSuccess(profileId: String) {
         val current = of(profileId) ?: ProfileHealth(0, 0, 0, 0, "")
@@ -75,6 +86,7 @@ class ProfileHealthStore(context: Context) {
 
     private fun persist(profileId: String, h: ProfileHealth) {
         prefs.edit()
+            .putLong("$profileId.$K_LATENCY", h.latencyMs)
             .putInt("$profileId.$K_OK", h.successes)
             .putInt("$profileId.$K_FAIL", h.failures)
             .putLong("$profileId.$K_LAST_OK", h.lastSuccessAt)
@@ -95,6 +107,7 @@ class ProfileHealthStore(context: Context) {
                 lastSuccessAt = all["$id.$K_LAST_OK"] as? Long ?: 0L,
                 lastFailureAt = all["$id.$K_LAST_FAIL"] as? Long ?: 0L,
                 lastFailureReason = all["$id.$K_REASON"] as? String ?: "",
+                latencyMs = all["$id.$K_LATENCY"] as? Long ?: 0L,
             )
         }
         return out

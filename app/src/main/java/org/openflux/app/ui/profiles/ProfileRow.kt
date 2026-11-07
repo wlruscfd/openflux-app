@@ -45,6 +45,7 @@ fun ProfileRow(
     onSelect: () -> Unit,
     onEdit: () -> Unit,
     cookieRecord: CookiePushRecord? = null,
+    latencyMs: Long = 0L,
     onShare: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,

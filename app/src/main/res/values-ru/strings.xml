@@ -51,6 +51,8 @@
     <string name="profiles_clipboard_added">Профиль добавлен из буфера обмена</string>
     <string name="profiles_clipboard_invalid">В буфере обмена нет корректной ссылки на профиль</string>
     <string name="profiles_empty">Пока нет профилей. Нажмите +, чтобы добавить.</string>
+    <string name="profiles_ping_all">Пинг всех</string>
+    <string name="profiles_ping_hint">Пинг проверяет реальное соединение носителя и его задержку</string>
     <string name="profiles_delete">Удалить</string>
     <string name="profiles_active_badge">Активен</string>
     <string name="home_profile_selector_select">Выберите профиль</string>

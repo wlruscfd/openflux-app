@@ -528,7 +528,8 @@ fun ProfileEditScreen(
                 OutlinedButton(
                     onClick = {
                         if (current.manualTransport == ManualTransport.DYNAMIC) {
-                            guestCountFor = current
+                            guestFlowFor = current
+                            guestSessionKey++
                         } else {
                             tunnelPickerOpen = true
                         }

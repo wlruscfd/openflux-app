@@ -54,6 +54,8 @@
     <string name="profiles_clipboard_added">Profile added from clipboard</string>
     <string name="profiles_clipboard_invalid">Clipboard doesn\'t contain a valid profile link</string>
     <string name="profiles_empty">No profiles yet. Tap + to add one.</string>
+    <string name="profiles_ping_all">Ping all</string>
+    <string name="profiles_ping_hint">Ping checks the real carrier connection and its latency</string>
     <string name="profiles_delete">Delete</string>
     <string name="profiles_active_badge">Active</string>
     <string name="home_profile_selector_select">Select profile</string>

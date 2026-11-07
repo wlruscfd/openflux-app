@@ -293,9 +293,8 @@ fun CaptchaWebViewDialog(
     }
 
     LaunchedEffect(docUrl, sessionKey) {
-        if (conferenceMode) {
-            CookieManager.getInstance().removeAllCookies(null)
-        }
+        // conference mode keeps the WebView cookies: the guest session must stay alive,
+        // the reload refreshes the same guest's tokens
         val proxy = if (conferenceMode) null else proxyHostPort
         if (proxy != null) {
             val cut = proxy.lastIndexOf(':')

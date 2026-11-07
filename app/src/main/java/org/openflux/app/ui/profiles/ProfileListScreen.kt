@@ -7,6 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -108,6 +115,7 @@ fun ProfileListScreen(
     )
     val state by viewModel.state.collectAsState()
     val cookieRecords by app.cookiePushStore.records.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -115,6 +123,25 @@ fun ProfileListScreen(
     var fabExpanded by remember { mutableStateOf(false) }
     var shareMenuProfile by remember { mutableStateOf<Profile?>(null) }
     var qrProfile by remember { mutableStateOf<Profile?>(null) }
+    val health by app.profileHealthStore.health.collectAsState()
+    var pinging by remember { mutableStateOf(false) }
+    var pingProgress by remember { mutableStateOf("") }
+
+    suspend fun pingAll(profiles: List<Profile>) {
+        pinging = true
+        for ((i, p) in profiles.withIndex()) {
+            pingProgress = "${i + 1}/${profiles.size} — ${p.name}"
+            val result = org.openflux.app.data.ProfilePinger.ping(p, app)
+            if (result.latencyMs != null) {
+                app.profileHealthStore.recordLatency(p.id, result.latencyMs)
+                app.profileHealthStore.recordSuccess(p.id)
+            } else {
+                app.profileHealthStore.recordFailure(p.id, result.error ?: "timeout")
+            }
+        }
+        pinging = false
+        pingProgress = ""
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -156,18 +183,38 @@ fun ProfileListScreen(
                     Text(stringResource(R.string.profiles_empty), textAlign = TextAlign.Center)
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(state.profiles, key = { it.id }) { profile ->
-                        ProfileRow(
-                            profile = profile,
-                            active = profile.id == state.activeProfileId,
-                            cookieRecord = cookieRecords[profile.id],
-                            onSelect = { viewModel.setActive(profile.id) },
-                            onEdit = { onEditProfile(profile.id) },
-                            onShare = { shareMenuProfile = profile },
-                            onDelete = { viewModel.delete(profile.id) },
-                            modifier = Modifier.animateItem(),
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (pinging) pingProgress else stringResource(R.string.profiles_ping_hint),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
+                        TextButton(onClick = { scope.launch { pingAll(state.profiles) } }, enabled = !pinging) {
+                            Text(stringResource(R.string.profiles_ping_all))
+                        }
+                    }
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(state.profiles, key = { it.id }) { profile ->
+                            ProfileRow(
+                                profile = profile,
+                                active = profile.id == state.activeProfileId,
+                                cookieRecord = cookieRecords[profile.id],
+                                latencyMs = health[profile.id]?.latencyMs ?: 0L,
+                                onSelect = { viewModel.setActive(profile.id) },
+                                onEdit = { onEditProfile(profile.id) },
+                                onShare = { shareMenuProfile = profile },
+                                onDelete = { viewModel.delete(profile.id) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
                 }
             }
