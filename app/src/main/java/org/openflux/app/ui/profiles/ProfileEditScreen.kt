@@ -171,6 +171,8 @@ fun ProfileEditScreen(
     var profile by remember { mutableStateOf<Profile?>(null) }
     var cookieSheetFor by remember { mutableStateOf<Profile?>(null) }
     var guestCountFor by remember { mutableStateOf<Profile?>(null) }
+    var guestPhase by remember { mutableStateOf("") }
+    var guestNodeJars = remember { mutableListOf<String>() }
     var nodeSessionFor by remember { mutableStateOf<Profile?>(null) }
     var nodeSessionInput by remember { mutableStateOf("") }
     var guestCountInput by remember { mutableStateOf("2") }
@@ -657,7 +659,8 @@ fun ProfileEditScreen(
                     onClick = {
                         val n = guestCountInput.toIntOrNull()?.coerceIn(1, 10) ?: 2
                         guestTarget = n
-                        guestProgress = if (target.guestTokens.isBlank()) 0 else 1
+                        guestProgress = 0
+                        guestPhase = "node"
                         guestSessionKey++
                         guestFlowFor = target
                         guestCountFor = null
@@ -727,12 +730,35 @@ fun ProfileEditScreen(
             onSolved = { tokens, resolvedUrl ->
                 guestFlowFor = null
                 scope.launch {
-                    // store the cookie jar (not just the tokens): the script slides the session itself
                     val jar = android.webkit.CookieManager.getInstance().getCookie(resolvedUrl.ifBlank { target.docUrl }) ?: ""
-                    val updated = target.copy(guestTokens = jar.ifBlank { tokens })
-                    app.profileRepository.save(updated)
-                    profile = updated
-                    onStopTunnelAfterCookies()
+                    if (guestPhase == "node" && jar.isNotBlank()) {
+                        guestNodeJars.add(jar)
+                        guestProgress = guestNodeJars.size
+                        if (guestProgress < guestTarget) {
+                            guestSessionKey++
+                            guestFlowFor = target
+                        } else {
+                            guestPhase = "phone"
+                            guestSessionKey++
+                            guestFlowFor = target
+                        }
+                    } else {
+                        val updated = target.copy(guestTokens = jar.ifBlank { tokens })
+                        app.profileRepository.save(updated)
+                        profile = updated
+                        val nodeMaterial = guestNodeJars.joinToString("\n")
+                        if (nodeMaterial.isNotEmpty()) {
+                            viewModel.pushCookies(
+                                profile = updated,
+                                cookies = nodeMaterial,
+                                app = app,
+                                resolvedUrl = resolvedUrl,
+                            )
+                        }
+                        guestNodeJars.clear()
+                        guestPhase = ""
+                        onStopTunnelAfterCookies()
+                    }
                 }
             },
         )

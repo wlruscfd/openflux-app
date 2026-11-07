@@ -293,8 +293,9 @@ fun CaptchaWebViewDialog(
     }
 
     LaunchedEffect(docUrl, sessionKey) {
-        // conference mode keeps the WebView cookies: the guest session must stay alive,
-        // the reload refreshes the same guest's tokens
+        // each iteration of the multi-guest flow is a fresh guest: wipe and re-register.
+        // Saved jars slide themselves on their owners (the script reloads the page with them),
+        // so wiping here does not kill the sessions already handed out.
         val proxy = if (conferenceMode) null else proxyHostPort
         if (proxy != null) {
             val cut = proxy.lastIndexOf(':')
