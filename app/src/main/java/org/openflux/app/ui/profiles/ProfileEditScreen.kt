@@ -160,6 +160,7 @@ fun ProfileEditScreen(
     onDone: () -> Unit,
 ) {
     val app = LocalOpenFluxApp.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val viewModel: ProfileEditViewModel = viewModel(
         factory = viewModelFactory { initializer { ProfileEditViewModel(app.profileRepository) } },
     )
@@ -178,6 +179,7 @@ fun ProfileEditScreen(
     var guestTarget by remember { mutableStateOf(0) }
     var guestProgress by remember { mutableStateOf(0) }
     var guestSessionKey by remember { mutableStateOf(0) }
+    var guestRetries by remember { mutableStateOf(0) }
     var tunnelPickerOpen by remember { mutableStateOf(false) }
     var cookieTargetFor by remember { mutableStateOf<Profile?>(null) }
     var refreshingDoc by remember { mutableStateOf(false) }
@@ -640,17 +642,18 @@ fun ProfileEditScreen(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        val n = guestCountInput.toIntOrNull()?.coerceIn(1, 10) ?: 2
-                        guestTarget = n
-                        guestProgress = 0
-                        guestPhase = "node"
-                        guestSessionKey++
-                        guestFlowFor = target
-                        guestCountFor = null
-                    },
-                ) { Text(stringResource(R.string.profile_edit_guest_count_go)) }
+                    TextButton(
+                        onClick = {
+                            val n = guestCountInput.toIntOrNull()?.coerceIn(1, 10) ?: 2
+                            guestTarget = n
+                            guestProgress = 0
+                            guestPhase = "node"
+                            guestSessionKey++
+                            guestRetries = 0
+                            guestFlowFor = target
+                            guestCountFor = null
+                        },
+                    ) { Text(stringResource(R.string.profile_edit_guest_count_go)) }
             },
             dismissButton = {
                 TextButton(onClick = { guestCountFor = null }) {
@@ -703,6 +706,25 @@ fun ProfileEditScreen(
                         guestPhase = ""
                         onStopTunnelAfterCookies()
                     }
+                }
+            },
+            onStuck = {
+                // a stuck iteration reloads once or twice; if the window never opens,
+                // stop the flow instead of hanging on a white screen forever.
+                if (guestRetries < 2) {
+                    guestRetries++
+                    guestSessionKey++
+                } else {
+                    guestRetries = 0
+                    guestFlowFor = null
+                    guestPhase = ""
+                    guestNodeJars.clear()
+                    onStopTunnelAfterCookies()
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.profile_edit_guest_stuck),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
                 }
             },
         )

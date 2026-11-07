@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -209,10 +210,12 @@ fun CaptchaWebViewDialog(
     onSolved: (cookies: String, resolvedUrl: String) -> Unit,
     conferenceMode: Boolean = false,
     sessionKey: Int = 0,
+    onStuck: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val guestStateJoining = stringResource(R.string.captcha_dialog_conference_joining)
     val guestStateCaptured = stringResource(R.string.captcha_dialog_conference_captured)
+    val guestStateStuck = stringResource(R.string.captcha_dialog_conference_stuck)
     var challengeSolved by remember(docUrl, sessionKey) { mutableStateOf(false) }
     var probeText by remember(docUrl, sessionKey) { mutableStateOf("starting") }
 
@@ -307,6 +310,9 @@ fun CaptchaWebViewDialog(
             android.webkit.WebStorage.getInstance().deleteAllData()
             webView.clearCache(true)
             Log.i(TAG, "guest storage wiped for a fresh identity (sessionKey=$sessionKey)")
+            // give the wipe a moment and space iterations out: a burst of guest joins
+            // from one address is exactly what gets the conference page to stall.
+            delay(2000)
         }
         val proxy = if (conferenceMode) null else proxyHostPort
         if (proxy != null) {
@@ -346,6 +352,7 @@ fun CaptchaWebViewDialog(
         }
         webView.loadUrl(docUrl)
         var pollCount = 0
+        val startedAt = System.currentTimeMillis()
         while (isActive) {
             delay(POLL_INTERVAL_MS)
             pollCount++
@@ -357,6 +364,15 @@ fun CaptchaWebViewDialog(
             }
             runCatching { evalJs(ACCEPT_CONSENT_JS) }
             if (conferenceMode) {
+                // a white page that never joins would hang the whole flow: hand the
+                // decision to the owner, which reloads this iteration (a couple of
+                // retries) or gives up on what was already captured.
+                if (System.currentTimeMillis() - startedAt > 100_000) {
+                    Log.e(TAG, "iteration stuck, handing over to retry (sessionKey=$sessionKey)")
+                    probeText = guestStateStuck
+                    onStuck()
+                    return@LaunchedEffect
+                }
                 val captured = runCatching { evalJs("(function () { return window.__ofx ? JSON.stringify(window.__ofx) : ''; })()") }
                     .getOrDefault("")
                 if (captured.length > 4) {
@@ -482,10 +498,15 @@ fun CaptchaWebViewDialog(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
 
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { webView },
-                )
+                // key() is what swaps the view per iteration: the factory runs once per
+                // AndroidView node, so without it every new guest loads into an invisible
+                // WebView while the attached one gets destroyed - the eternal white screen.
+                key(sessionKey) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { webView },
+                    )
+                }
 
                 TextButton(
                     onClick = {

@@ -284,6 +284,7 @@
     <string name="captcha_dialog_conference_hint">Гость конференции добавится сам - окно закроется, когда он войдёт.</string>
     <string name="captcha_dialog_conference_joining">Входим гостем…</string>
     <string name="captcha_dialog_conference_captured">Гость добавлен</string>
+    <string name="captcha_dialog_conference_stuck">Конференция не открывается - пробуем ещё раз…</string>
 	<string name="deploy_keys_edit_enabled">Включён</string>
 	<string name="deploy_keys_edit_cancel">Отмена</string>
 	<string name="deploy_refresh">Обновить</string>
@@ -329,6 +330,7 @@
     <string name="profile_edit_guest_count_label">Количество потоков</string>
     <string name="profile_edit_guest_count_go">Запустить</string>
     <string name="profile_edit_guest_progress">Захвачено гостей: %1$d из %2$d</string>
+    <string name="profile_edit_guest_stuck">Окно конференции так и не открылось - поток остановлен. Попробуйте ещё раз.</string>
 	<string name="profile_edit_send_cookies_hint">Решите проверку Яндекса в окне браузера — куки уедут напрямую на controlplane и попадут к ноде, которая держит этот ключ. Нода проверку сама не проходит, но куки, решённые здесь, использовать может.</string>
 	<string name="profile_edit_send_cookies_ok">Куки отправлены — нода подхватит их при следующем опросе.</string>
 	<string name="profile_edit_send_cookies_no_url">Сначала укажите Control URL в этом профиле.</string>
