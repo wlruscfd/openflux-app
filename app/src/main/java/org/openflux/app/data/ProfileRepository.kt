@@ -44,6 +44,7 @@ class ProfileRepository(
                 docUrls = profile.docUrls,
                 maxToken = profile.maxToken,
                 maxUid = profile.maxUid,
+                guestTokens = profile.guestTokens,
             ),
         )
         return profile.copy(id = id)
@@ -68,6 +69,7 @@ class ProfileRepository(
             docUrls = s.docUrls,
             maxToken = s.maxToken,
             maxUid = s.maxUid,
+            guestTokens = s.guestTokens,
             mtu = mtu,
             dnsUpstream = dnsUpstream,
             forceBootstrapDns = forceBootstrapDns,
@@ -86,6 +88,9 @@ fun Profile.toStartTunnelConfigJson(
 ): String = JSONObject().apply {
     put("mode", "manual")
     put("transport", if (manualTransport == ManualTransport.DYNAMIC) scriptId else transportName(manualTransport))
+    if (manualTransport == ManualTransport.DYNAMIC && guestTokens.isNotBlank()) {
+        put("tokens", guestTokens)
+    }
     when (manualTransport) {
         ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME -> put("doc_url", docUrl)
         ManualTransport.DYNAMIC -> put("doc_url", docUrl)

@@ -28,6 +28,7 @@ class SecretsStore(context: Context) {
             .putString(key(id, "doc_urls"), secrets.docUrls.joinToString("\n"))
             .putString(key(id, "max_token"), secrets.maxToken)
             .putLong(key(id, "max_uid"), secrets.maxUid)
+            .putString(key(id, "guest_tokens"), secrets.guestTokens)
             .apply()
     }
 
@@ -40,6 +41,7 @@ class SecretsStore(context: Context) {
             .split("\n").map { it.trim() }.filter { it.isNotEmpty() },
         maxToken = prefs.getString(key(id, "max_token"), "") ?: "",
         maxUid = prefs.getLong(key(id, "max_uid"), 0),
+        guestTokens = prefs.getString(key(id, "guest_tokens"), "") ?: "",
     )
 
     fun delete(id: String) {
@@ -51,6 +53,7 @@ class SecretsStore(context: Context) {
             .remove(key(id, "doc_urls"))
             .remove(key(id, "max_token"))
             .remove(key(id, "max_uid"))
+            .remove(key(id, "guest_tokens"))
             .apply()
     }
 
@@ -65,4 +68,5 @@ data class ProfileSecrets(
     val docUrls: List<String> = emptyList(),
     val maxToken: String = "",
     val maxUid: Long = 0,
+    val guestTokens: String = "",
 )

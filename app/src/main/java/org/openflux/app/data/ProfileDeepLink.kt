@@ -70,6 +70,7 @@ object ProfileDeepLink {
             keyToken = json.optString("key_token", ""),
             manualTransport = transport,
             scriptId = if (transport == ManualTransport.DYNAMIC) rawTransport else "",
+            guestTokens = json.optString("client_tokens", ""),
             docUrl = json.optString("doc_url", ""),
             docUrls = docUrlsArray?.let { arr -> List(arr.length()) { arr.optString(it, "") } } ?: emptyList(),
             maxToken = json.optString("max_token", ""),

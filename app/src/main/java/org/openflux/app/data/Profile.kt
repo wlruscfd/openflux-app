@@ -85,4 +85,6 @@ data class Profile(
     val autoReconnect: Boolean = true,
     // Off by default even when keyToken is set, since the exit node may not understand it yet.
     val e2eEncryption: Boolean = false,
+    // DYNAMIC transports: the profile's own guest session (userToken|callToken), from the import link.
+    val guestTokens: String = "",
 )
