@@ -317,7 +317,7 @@
     <string name="profile_edit_refresh_doc_running">Обновляю...</string>
     <string name="profile_edit_send_cookies">Передать куки на exit-ноду</string>
     <string name="profile_edit_add_guest">Добавить гостя конференции (поток)</string>
-    <string name="profile_edit_refresh_phone_session">Обновить сессию телефона</string>
+    <string name="profile_edit_refresh_sessions">Обновить сессии</string>
     <string name="profile_edit_push_node_session">Обновить сессию узла</string>
     <string name="profile_edit_node_session_hint">Сессия узла создаётся на компьютере: откройте там ссылку конференции, войдите один раз, возьмите userToken и callToken из исходника страницы и вставьте сюда.</string>
     <string name="profile_edit_node_session_title">Сессия узла</string>

@@ -173,8 +173,6 @@ fun ProfileEditScreen(
     var guestCountFor by remember { mutableStateOf<Profile?>(null) }
     var guestPhase by remember { mutableStateOf("") }
     var guestNodeJars = remember { mutableListOf<String>() }
-    var nodeSessionFor by remember { mutableStateOf<Profile?>(null) }
-    var nodeSessionInput by remember { mutableStateOf("") }
     var guestCountInput by remember { mutableStateOf("2") }
     var guestFlowFor by remember { mutableStateOf<Profile?>(null) }
     var guestTarget by remember { mutableStateOf(0) }
@@ -531,28 +529,15 @@ fun ProfileEditScreen(
             if (cookiePushAvailable(current)) {
                 if (current.manualTransport == ManualTransport.DYNAMIC) {
                     OutlinedButton(
-                        onClick = { guestFlowFor = current; guestSessionKey++ },
+                        onClick = { guestCountFor = current; guestCountInput = "2" },
                         enabled = !cookiePushBusy,
                         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     ) {
                         Text(
                             if (cookiePushBusy) stringResource(R.string.profile_edit_send_cookies_sending)
-                            else stringResource(R.string.profile_edit_refresh_phone_session),
+                            else stringResource(R.string.profile_edit_refresh_sessions),
                         )
                     }
-                    OutlinedButton(
-                        onClick = { nodeSessionFor = current; nodeSessionInput = "" },
-                        enabled = !cookiePushBusy,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    ) {
-                        Text(stringResource(R.string.profile_edit_push_node_session))
-                    }
-                    Text(
-                        stringResource(R.string.profile_edit_node_session_hint),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
                 } else {
                 OutlinedButton(
                     onClick = { tunnelPickerOpen = true },
@@ -669,47 +654,6 @@ fun ProfileEditScreen(
             },
             dismissButton = {
                 TextButton(onClick = { guestCountFor = null }) {
-                    Text(stringResource(R.string.profile_edit_cancel))
-                }
-            },
-        )
-    }
-
-    nodeSessionFor?.let { target ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { nodeSessionFor = null },
-            title = { Text(stringResource(R.string.profile_edit_node_session_title)) },
-            text = {
-                Column {
-                    Text(
-                        stringResource(R.string.profile_edit_node_session_dialog_hint),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    )
-                    OutlinedTextField(
-                        value = nodeSessionInput,
-                        onValueChange = { nodeSessionInput = it },
-                        label = { Text(stringResource(R.string.profile_edit_node_session_label)) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val material = nodeSessionInput.trim()
-                        if (material.isNotEmpty()) {
-                            viewModel.pushCookies(
-                                profile = target,
-                                cookies = material,
-                                app = app,
-                            )
-                        }
-                        nodeSessionFor = null
-                    },
-                ) { Text(stringResource(R.string.profile_edit_node_session_push)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { nodeSessionFor = null }) {
                     Text(stringResource(R.string.profile_edit_cancel))
                 }
             },

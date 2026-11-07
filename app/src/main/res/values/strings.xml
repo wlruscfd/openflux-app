@@ -320,7 +320,7 @@
     <string name="profile_edit_refresh_doc_running">Refreshing...</string>
     <string name="profile_edit_send_cookies">Send cookies to the exit node</string>
     <string name="profile_edit_add_guest">Add a conference guest (stream)</string>
-    <string name="profile_edit_refresh_phone_session">Refresh the phone session</string>
+    <string name="profile_edit_refresh_sessions">Refresh sessions</string>
     <string name="profile_edit_push_node_session">Update the node session</string>
     <string name="profile_edit_node_session_hint">The node session is minted on a computer: open the conference link there, join once, take userToken and callToken from the page source, paste here.</string>
     <string name="profile_edit_node_session_title">Node session</string>
