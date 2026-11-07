@@ -727,27 +727,12 @@ fun ProfileEditScreen(
             onSolved = { tokens, resolvedUrl ->
                 guestFlowFor = null
                 scope.launch {
-                    val existing = target.guestTokens.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
-                    val lines = (existing + tokens).distinct()
-                    val updated = target.copy(guestTokens = lines.joinToString("\n"))
+                    // store the cookie jar (not just the tokens): the script slides the session itself
+                    val jar = android.webkit.CookieManager.getInstance().getCookie(resolvedUrl.ifBlank { target.docUrl }) ?: ""
+                    val updated = target.copy(guestTokens = jar.ifBlank { tokens })
                     app.profileRepository.save(updated)
                     profile = updated
-                    val nodeCount = (lines.size - 1).coerceAtLeast(0)
-                    guestProgress = nodeCount
-                    if (nodeCount >= guestTarget) {
-                        val nodeMaterial = lines.drop(1).joinToString("\n")
-                        viewModel.pushCookies(
-                            profile = updated,
-                            cookies = nodeMaterial,
-                            app = app,
-                            resolvedUrl = resolvedUrl,
-                        )
-                        onStopTunnelAfterCookies()
-                    } else {
-                        delay(1500)
-                        guestSessionKey++
-                        guestFlowFor = updated
-                    }
+                    onStopTunnelAfterCookies()
                 }
             },
         )

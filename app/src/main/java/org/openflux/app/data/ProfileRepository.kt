@@ -89,9 +89,8 @@ fun Profile.toStartTunnelConfigJson(
     put("mode", "manual")
     put("transport", if (manualTransport == ManualTransport.DYNAMIC) scriptId else transportName(manualTransport))
     if (manualTransport == ManualTransport.DYNAMIC && guestTokens.isNotBlank()) {
-        // the phone plays only its own guest; the other lines belong to the node
-        val own = guestTokens.split("\n").map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: ""
-        put("tokens", own)
+        // guestTokens holds the phone's own session cookie jar; the script slides it itself
+        put("session", guestTokens)
     }
     when (manualTransport) {
         ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME -> put("doc_url", docUrl)
