@@ -52,7 +52,8 @@ object ProfileDeepLink {
         val bytes = Base64.decode(data, BASE64_FLAGS)
         val json = JSONObject(String(bytes, StandardCharsets.UTF_8))
         val docUrlsArray = json.optJSONArray("doc_urls")
-        val transport = parseTransportName(json.optString("transport"))
+        val rawTransport = json.optString("transport")
+        val transport = parseTransportName(rawTransport)
         val requestedMode = if (json.optString("mode") == "manual") ProfileMode.MANUAL else ProfileMode.KEY
         val mode = if (transport == ManualTransport.MAILRU || transport == ManualTransport.BOARDS) {
             ProfileMode.MANUAL
@@ -68,6 +69,7 @@ object ProfileDeepLink {
             controlUrl = json.optString("control_url", ""),
             keyToken = json.optString("key_token", ""),
             manualTransport = transport,
+            scriptId = if (transport == ManualTransport.DYNAMIC) rawTransport else "",
             docUrl = json.optString("doc_url", ""),
             docUrls = docUrlsArray?.let { arr -> List(arr.length()) { arr.optString(it, "") } } ?: emptyList(),
             maxToken = json.optString("max_token", ""),

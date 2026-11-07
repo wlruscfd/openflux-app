@@ -41,7 +41,8 @@ class ProfileDocRefresher(
         val profiles = profileRepository.observeAll().first()
         var updated = 0
         for (profile in profiles) {
-            if (profile.docUrl.isNotBlank() || profile.docUrls.isNotEmpty()) continue
+            if ((profile.docUrl.isNotBlank() || profile.docUrls.isNotEmpty()) &&
+                profile.manualTransport != ManualTransport.CUPS && profile.manualTransport != ManualTransport.AVITO) continue
             val resolved = resolver.resolve(profile.controlUrl, profile.keyToken, viaTunnel) ?: continue
             val docUrl = resolved.docUrl
             val docUrls = resolved.docUrls
@@ -62,6 +63,22 @@ class ProfileDocRefresher(
             updated++
             Log.i("ProfileDocRefresher", "document published for ${profile.name}: $docUrl")
         }
+        return updated
+    }
+
+    suspend fun refreshProfile(profile: Profile, viaTunnel: Boolean): Profile? {
+        val resolver = KeyResolver(socksPort)
+        val resolved = (resolver.resolve(profile.controlUrl, profile.keyToken, false)
+            ?: if (viaTunnel) resolver.resolve(profile.controlUrl, profile.keyToken, true) else null)
+            ?: return null
+        if (resolved.docUrl.isBlank() && resolved.docUrls.isEmpty()) return null
+        val updated = profile.copy(
+            docUrl = resolved.docUrl,
+            docUrls = resolved.docUrls,
+            manualTransport = if (resolved.transportName.isNotBlank()) parseTransportName(resolved.transportName) else profile.manualTransport,
+            e2eEncryption = resolved.e2eEncryption || profile.e2eEncryption,
+        )
+        profileRepository.save(updated)
         return updated
     }
 

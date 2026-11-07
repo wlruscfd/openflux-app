@@ -8,7 +8,7 @@ const val BALANCER_PROFILE_ID = "__balancer__"
 enum class ProfileMode { KEY, MANUAL }
 
 // Despite the name, this is set for both profile modes - see ProfileEditScreen.
-enum class ManualTransport { YANDEX, VOLGA, MAX, YANDEX_MULTISTREAM, MAILRU, BOARDS, MTS, TELEMOST, CUPS, AVITO, SCRIPT }
+enum class ManualTransport { YANDEX, VOLGA, MAX, YANDEX_MULTISTREAM, MAILRU, BOARDS, MTS, TELEMOST, CUPS, AVITO, BITRIX, PRUFFME, DYNAMIC, SCRIPT }
 
 /** The wire name mobile.Config and deep links use for a transport - see mobile/mobile.go. */
 fun transportName(t: ManualTransport): String = when (t) {
@@ -22,6 +22,9 @@ fun transportName(t: ManualTransport): String = when (t) {
     ManualTransport.TELEMOST -> "telemost"
     ManualTransport.CUPS -> "cupsonline"
     ManualTransport.AVITO -> "avito"
+    ManualTransport.BITRIX -> "bitrix"
+    ManualTransport.PRUFFME -> "pruffme"
+    ManualTransport.DYNAMIC -> ""
     ManualTransport.SCRIPT -> "script"
 }
 
@@ -35,9 +38,14 @@ fun parseTransportName(name: String): ManualTransport = when (name) {
     "telemost" -> ManualTransport.TELEMOST
     "cupsonline" -> ManualTransport.CUPS
     "avito" -> ManualTransport.AVITO
+    "bitrix" -> ManualTransport.BITRIX
+    "pruffme" -> ManualTransport.PRUFFME
     "script" -> ManualTransport.SCRIPT
-    else -> ManualTransport.YANDEX
+    else -> if (name.isNotEmpty() && name.matches(Regex("[A-Za-z0-9_-]{1,64}"))) ManualTransport.DYNAMIC else ManualTransport.YANDEX
 }
+
+/** The raw catalog id of a DYNAMIC transport - the wire name mobile.Config uses. */
+fun dynamicTransportId(t: ManualTransport, scriptId: String): String = if (t == ManualTransport.DYNAMIC) scriptId else transportName(t)
 
 fun transportLabel(t: ManualTransport): String = when (t) {
     ManualTransport.YANDEX -> "Yandex"
@@ -50,6 +58,9 @@ fun transportLabel(t: ManualTransport): String = when (t) {
     ManualTransport.TELEMOST -> "Telemost"
     ManualTransport.CUPS -> "Cups"
     ManualTransport.AVITO -> "Avito"
+    ManualTransport.BITRIX -> "Bitrix"
+    ManualTransport.PRUFFME -> "PRUFFME"
+    ManualTransport.DYNAMIC -> "Script"
     ManualTransport.SCRIPT -> "Script"
 }
 

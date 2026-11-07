@@ -88,6 +88,8 @@
     <string name="profile_edit_transport_telemost">Telemost</string>
     <string name="profile_edit_transport_cups">Cups</string>
     <string name="profile_edit_transport_avito">Avito</string>
+    <string name="profile_edit_transport_bitrix">Bitrix</string>
+    <string name="profile_edit_transport_pruffme">PRUFFME</string>
     <string name="profile_edit_max_token">MAX account auth token</string>
     <string name="profile_edit_max_uid">Contact user ID to call</string>
     <string name="profile_edit_transport_multistream">Yandex Docs (multi-stream)</string>
@@ -303,6 +305,8 @@
 	<string name="deploy_keys_doc_url_cups">cups.online room list</string>
 	<string name="deploy_keys_doc_url_boards">Yandex Boards link</string>
 	<string name="deploy_keys_doc_url_mailru">Mail.ru Boards link</string>
+	<string name="deploy_keys_doc_url_bitrix">Bitrix24 board link</string>
+	<string name="deploy_keys_doc_url_pruffme">PRUFFME whiteboard link</string>
 	<string name="deploy_keys_doc_url_yandex">Yandex Docs link</string>
 	<string name="deploy_keys_saved">Saved</string>
 	<string name="deploy_keys_edit_enabled">Enabled</string>

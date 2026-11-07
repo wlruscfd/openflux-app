@@ -306,6 +306,18 @@ fun ProfileEditScreen(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                         FilterChip(
+                            selected = current.manualTransport == ManualTransport.BITRIX,
+                            onClick = { profile = current.copy(manualTransport = ManualTransport.BITRIX) },
+                            label = { Text(stringResource(R.string.profile_edit_transport_bitrix)) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                        FilterChip(
+                            selected = current.manualTransport == ManualTransport.PRUFFME,
+                            onClick = { profile = current.copy(manualTransport = ManualTransport.PRUFFME) },
+                            label = { Text(stringResource(R.string.profile_edit_transport_pruffme)) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                        FilterChip(
                             selected = current.manualTransport == ManualTransport.SCRIPT,
                             onClick = { profile = current.copy(manualTransport = ManualTransport.SCRIPT) },
                             label = { Text(stringResource(R.string.profile_edit_transport_script)) },
@@ -403,7 +415,7 @@ fun ProfileEditScreen(
                         )
                     }
                     when (current.manualTransport) {
-                        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.SCRIPT -> {
+                        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.DYNAMIC, ManualTransport.SCRIPT -> {
                             OutlinedTextField(
                                 value = current.docUrl,
                                 onValueChange = { profile = current.copy(docUrl = it) },
@@ -485,11 +497,12 @@ fun ProfileEditScreen(
                 onClick = {
                     scope.launch {
                         refreshingDoc = true
-                        val port = socks5Port.takeIf { it > 0 } ?: 0
-                        val currentId = profile?.id ?: return@launch
-                        app.docRefresher.refreshOnce(viaTunnel = port > 0)
-                        profile = app.profileRepository.getById(currentId) ?: profile
-                        refreshingDoc = false
+                        try {
+                            val edited = profile ?: return@launch
+                            profile = app.docRefresher.refreshProfile(edited, viaTunnel = socks5Port > 0) ?: edited
+                        } finally {
+                            refreshingDoc = false
+                        }
                     }
                 },
                 enabled = !refreshingDoc,

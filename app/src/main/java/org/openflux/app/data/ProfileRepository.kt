@@ -72,7 +72,7 @@ class ProfileRepository(
             dnsUpstream = dnsUpstream,
             forceBootstrapDns = forceBootstrapDns,
             autoReconnect = autoReconnect,
-            e2eEncryption = e2eEncryption && transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO && transport != ManualTransport.SCRIPT,
+            e2eEncryption = e2eEncryption && transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO && transport != ManualTransport.BITRIX && transport != ManualTransport.PRUFFME && transport != ManualTransport.DYNAMIC && transport != ManualTransport.SCRIPT,
         )
     }
 }
@@ -85,9 +85,10 @@ fun Profile.toStartTunnelConfigJson(
     scriptsDir: String? = null,
 ): String = JSONObject().apply {
     put("mode", "manual")
-    put("transport", transportName(manualTransport))
+    put("transport", if (manualTransport == ManualTransport.DYNAMIC) scriptId else transportName(manualTransport))
     when (manualTransport) {
-        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO -> put("doc_url", docUrl)
+        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME -> put("doc_url", docUrl)
+        ManualTransport.DYNAMIC -> put("doc_url", docUrl)
         ManualTransport.SCRIPT -> {
             put("script_id", scriptId)
             put("doc_url", docUrl)
@@ -103,7 +104,7 @@ fun Profile.toStartTunnelConfigJson(
     put("dns_upstream", dnsUpstream)
     if (keyToken.isNotBlank()) {
         put("key_token", keyToken)
-        if (e2eEncryption && manualTransport != ManualTransport.MAILRU && manualTransport != ManualTransport.BOARDS && manualTransport != ManualTransport.TELEMOST && manualTransport != ManualTransport.CUPS && manualTransport != ManualTransport.AVITO && manualTransport != ManualTransport.SCRIPT) {
+        if (e2eEncryption && manualTransport != ManualTransport.MAILRU && manualTransport != ManualTransport.BOARDS && manualTransport != ManualTransport.TELEMOST && manualTransport != ManualTransport.CUPS && manualTransport != ManualTransport.AVITO && manualTransport != ManualTransport.BITRIX && manualTransport != ManualTransport.PRUFFME && manualTransport != ManualTransport.DYNAMIC && manualTransport != ManualTransport.SCRIPT) {
             put("e2e_encryption", true)
         }
     }
