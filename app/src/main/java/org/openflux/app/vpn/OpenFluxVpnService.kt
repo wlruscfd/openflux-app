@@ -237,13 +237,15 @@ class OpenFluxVpnService : VpnService(), Protector {
     private suspend fun applySplitTunneling(app: OpenFluxApplication, builder: Builder) {
         val mode = app.settingsRepository.splitTunnelMode.first()
 
-        // Otherwise VpnService also routes this app's own WebView into the tunnel it needs to bypass.
-        if (mode != SplitTunnelMode.INCLUDE) {
-            for (pkg in setOf(packageName) + WEBVIEW_PACKAGES) {
-                try {
-                    builder.addDisallowedApplication(pkg)
-                } catch (e: PackageManager.NameNotFoundException) {
-                }
+        // The engine's own traffic must never loop into its own tunnel, in ANY mode. In
+        // INCLUDE mode an allow-list without this exclusion routes the carrier's signaling
+        // WS - and, fatally, the WebRTC ICE UDP - into the tunnel, where UDP cannot
+        // traverse: the SFU's subscriber connection never completes and the phone receives
+        // no data at all. Excluded UIDs are subtracted from the allowed list by the platform.
+        for (pkg in setOf(packageName) + WEBVIEW_PACKAGES) {
+            try {
+                builder.addDisallowedApplication(pkg)
+            } catch (e: PackageManager.NameNotFoundException) {
             }
         }
 
