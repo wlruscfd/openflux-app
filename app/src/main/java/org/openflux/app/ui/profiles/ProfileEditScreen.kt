@@ -169,6 +169,12 @@ fun ProfileEditScreen(
 
     var profile by remember { mutableStateOf<Profile?>(null) }
     var cookieSheetFor by remember { mutableStateOf<Profile?>(null) }
+    var guestCountFor by remember { mutableStateOf<Profile?>(null) }
+    var guestCountInput by remember { mutableStateOf("2") }
+    var guestFlowFor by remember { mutableStateOf<Profile?>(null) }
+    var guestTarget by remember { mutableStateOf(0) }
+    var guestProgress by remember { mutableStateOf(0) }
+    var guestSessionKey by remember { mutableStateOf(0) }
     var tunnelPickerOpen by remember { mutableStateOf(false) }
     var cookieTargetFor by remember { mutableStateOf<Profile?>(null) }
     var refreshingDoc by remember { mutableStateOf(false) }
@@ -519,7 +525,13 @@ fun ProfileEditScreen(
 
             if (cookiePushAvailable(current)) {
                 OutlinedButton(
-                    onClick = { tunnelPickerOpen = true },
+                    onClick = {
+                        if (current.manualTransport == ManualTransport.DYNAMIC) {
+                            guestCountFor = current
+                        } else {
+                            tunnelPickerOpen = true
+                        }
+                    },
                     enabled = !cookiePushBusy,
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                 ) {
@@ -602,45 +614,78 @@ fun ProfileEditScreen(
         )
     }
 
-    cookieSheetFor?.let { target ->
-        val conferenceMode = target.manualTransport == ManualTransport.DYNAMIC
-        if (!conferenceMode && !(socks5Ready && socks5Address != null)) return@let
+    guestCountFor?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { guestCountFor = null },
+            title = { Text(stringResource(R.string.profile_edit_guest_count_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.profile_edit_guest_count_hint),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = guestCountInput,
+                        onValueChange = { guestCountInput = it },
+                        label = { Text(stringResource(R.string.profile_edit_guest_count_label)) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val n = guestCountInput.toIntOrNull()?.coerceIn(1, 10) ?: 2
+                        guestTarget = n
+                        guestProgress = if (target.guestTokens.isBlank()) 0 else 1
+                        guestSessionKey++
+                        guestFlowFor = target
+                        guestCountFor = null
+                    },
+                ) { Text(stringResource(R.string.profile_edit_guest_count_go)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { guestCountFor = null }) {
+                    Text(stringResource(R.string.profile_edit_cancel))
+                }
+            },
+        )
+    }
+
+    guestFlowFor?.let { target ->
         CaptchaWebViewDialog(
-            docUrl = target.docUrl.ifBlank { "https://disk.yandex.ru/" },
-            proxyHostPort = if (conferenceMode) null else socks5Address,
-            conferenceMode = conferenceMode,
+            docUrl = target.docUrl,
+            proxyHostPort = null,
+            conferenceMode = true,
+            sessionKey = guestSessionKey,
             onDismiss = {
-                cookieSheetFor = null
+                guestFlowFor = null
                 viewModel.clearCookiePushMessage()
                 onStopTunnelAfterCookies()
             },
-            onSolved = { cookies, resolvedUrl ->
-                if (conferenceMode) {
-                    val lines = (target.guestTokens.split("\n").map { it.trim() }.filter { it.isNotEmpty() } + cookies).distinct()
+            onSolved = { tokens, resolvedUrl ->
+                scope.launch {
+                    val existing = target.guestTokens.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+                    val lines = (existing + tokens).distinct()
                     val updated = target.copy(guestTokens = lines.joinToString("\n"))
-                    scope.launch {
-                        app.profileRepository.save(updated)
+                    app.profileRepository.save(updated)
+                    profile = updated
+                    val nodeCount = (lines.size - 1).coerceAtLeast(0)
+                    guestProgress = nodeCount
+                    if (nodeCount >= guestTarget) {
                         val nodeMaterial = lines.drop(1).joinToString("\n")
-                        if (nodeMaterial.isNotEmpty()) {
-                            viewModel.pushCookies(
-                                profile = updated,
-                                cookies = nodeMaterial,
-                                app = app,
-                                resolvedUrl = resolvedUrl,
-                            )
-                        }
-                        profile = updated
+                        viewModel.pushCookies(
+                            profile = updated,
+                            cookies = nodeMaterial,
+                            app = app,
+                            resolvedUrl = resolvedUrl,
+                        )
+                        guestFlowFor = null
+                        onStopTunnelAfterCookies()
+                    } else {
+                        guestSessionKey++
                     }
-                } else {
-                    viewModel.pushCookies(
-                        profile = target,
-                        cookies = cookies,
-                        app = app,
-                        resolvedUrl = resolvedUrl,
-                    )
                 }
-                cookieSheetFor = null
-                onStopTunnelAfterCookies()
             },
         )
     }
@@ -675,12 +720,18 @@ LaunchedEffect(cookieSheetFor) {
         }
     }
 
-    val cookieBusy = cookiePushBusy || cookieTunnelPending
+    val cookieBusy = cookiePushBusy || cookieTunnelPending || guestFlowFor != null
     if (cookieBusy || cookieTunnelError != null) {
         androidx.compose.material3.Card(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         ) {
             Column(Modifier.padding(14.dp)) {
+                if (guestFlowFor != null) {
+                    Text(
+                        stringResource(R.string.profile_edit_guest_progress, guestProgress, guestTarget),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 if (cookieBusy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.CircularProgressIndicator(

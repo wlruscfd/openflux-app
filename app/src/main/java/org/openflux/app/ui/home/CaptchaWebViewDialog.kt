@@ -189,12 +189,13 @@ fun CaptchaWebViewDialog(
     onDismiss: () -> Unit,
     onSolved: (cookies: String, resolvedUrl: String) -> Unit,
     conferenceMode: Boolean = false,
+    sessionKey: Int = 0,
 ) {
     val context = LocalContext.current
-    var challengeSolved by remember(docUrl) { mutableStateOf(false) }
-    var probeText by remember(docUrl) { mutableStateOf("starting") }
+    var challengeSolved by remember(docUrl, sessionKey) { mutableStateOf(false) }
+    var probeText by remember(docUrl, sessionKey) { mutableStateOf("starting") }
 
-    val webView = remember(docUrl) {
+    val webView = remember(docUrl, sessionKey) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -270,7 +271,7 @@ fun CaptchaWebViewDialog(
         } }.onFailure { if (cont.isActive) cont.resume("evalFailed") }
     }
 
-    LaunchedEffect(docUrl) {
+    LaunchedEffect(docUrl, sessionKey) {
         if (conferenceMode) {
             CookieManager.getInstance().removeAllCookies(null)
         }

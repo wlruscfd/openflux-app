@@ -312,6 +312,11 @@
     <string name="profile_edit_refresh_doc_running">Обновляю...</string>
     <string name="profile_edit_send_cookies">Передать куки на exit-ноду</string>
     <string name="profile_edit_add_guest">Добавить гостя конференции (поток)</string>
+    <string name="profile_edit_guest_count_title">Сколько гостевых потоков?</string>
+    <string name="profile_edit_guest_count_hint">Каждый гость один раз входит в конференцию и добавляет ~4 Мбит/с для узла. Первый гость — этот телефон.</string>
+    <string name="profile_edit_guest_count_label">Количество потоков</string>
+    <string name="profile_edit_guest_count_go">Запустить</string>
+    <string name="profile_edit_guest_progress">Захвачено гостей: %1$d из %2$d</string>
 	<string name="profile_edit_send_cookies_hint">Решите проверку Яндекса в окне браузера — куки уедут напрямую на controlplane и попадут к ноде, которая держит этот ключ. Нода проверку сама не проходит, но куки, решённые здесь, использовать может.</string>
 	<string name="profile_edit_send_cookies_ok">Куки отправлены — нода подхватит их при следующем опросе.</string>
 	<string name="profile_edit_send_cookies_no_url">Сначала укажите Control URL в этом профиле.</string>
