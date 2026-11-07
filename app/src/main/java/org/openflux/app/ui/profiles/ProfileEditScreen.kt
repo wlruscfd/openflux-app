@@ -144,6 +144,9 @@ private fun cookiePushAvailable(profile: Profile): Boolean =
             ManualTransport.VOLGA,
             ManualTransport.BOARDS,
             ManualTransport.YANDEX_MULTISTREAM,
+            ManualTransport.DYNAMIC,
+            ManualTransport.BITRIX,
+            ManualTransport.PRUFFME,
         )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -521,8 +524,11 @@ fun ProfileEditScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                 ) {
                     Text(
-                        if (cookiePushBusy) stringResource(R.string.profile_edit_send_cookies_sending)
-                        else stringResource(R.string.profile_edit_send_cookies),
+                        when {
+                            cookiePushBusy -> stringResource(R.string.profile_edit_send_cookies_sending)
+                            current.manualTransport == ManualTransport.DYNAMIC -> stringResource(R.string.profile_edit_add_guest)
+                            else -> stringResource(R.string.profile_edit_send_cookies)
+                        },
                     )
                 }
 
@@ -597,27 +603,46 @@ fun ProfileEditScreen(
     }
 
     cookieSheetFor?.let { target ->
-        if (socks5Ready && socks5Address != null) {
-            CaptchaWebViewDialog(
-                docUrl = target.docUrl.ifBlank { "https://disk.yandex.ru/" },
-                proxyHostPort = socks5Address,
-                onDismiss = {
-                    cookieSheetFor = null
-                    viewModel.clearCookiePushMessage()
-                    onStopTunnelAfterCookies()
-                },
-                onSolved = { cookies, resolvedUrl ->
+        val conferenceMode = target.manualTransport == ManualTransport.DYNAMIC
+        if (!conferenceMode && !(socks5Ready && socks5Address != null)) return@let
+        CaptchaWebViewDialog(
+            docUrl = target.docUrl.ifBlank { "https://disk.yandex.ru/" },
+            proxyHostPort = if (conferenceMode) null else socks5Address,
+            conferenceMode = conferenceMode,
+            onDismiss = {
+                cookieSheetFor = null
+                viewModel.clearCookiePushMessage()
+                onStopTunnelAfterCookies()
+            },
+            onSolved = { cookies, resolvedUrl ->
+                if (conferenceMode) {
+                    val lines = (target.guestTokens.split("\n").map { it.trim() }.filter { it.isNotEmpty() } + cookies).distinct()
+                    val updated = target.copy(guestTokens = lines.joinToString("\n"))
+                    scope.launch {
+                        app.profileRepository.save(updated)
+                        val nodeMaterial = lines.drop(1).joinToString("\n")
+                        if (nodeMaterial.isNotEmpty()) {
+                            viewModel.pushCookies(
+                                profile = updated,
+                                cookies = nodeMaterial,
+                                app = app,
+                                resolvedUrl = resolvedUrl,
+                            )
+                        }
+                        profile = updated
+                    }
+                } else {
                     viewModel.pushCookies(
                         profile = target,
                         cookies = cookies,
                         app = app,
                         resolvedUrl = resolvedUrl,
                     )
-                    cookieSheetFor = null
-                    onStopTunnelAfterCookies()
-                },
-            )
-        }
+                }
+                cookieSheetFor = null
+                onStopTunnelAfterCookies()
+            },
+        )
     }
 
 LaunchedEffect(cookieSheetFor) {

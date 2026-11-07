@@ -100,6 +100,79 @@ private val READY_JS = """
 })();
 """
 
+private const val CONFERENCE_SETUP_JS = """
+(function () {
+  if (window.__ofxHooks) return 'already';
+  window.__ofxHooks = 1;
+  window.__ofx = null;
+  var of = window.fetch;
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var p = of.apply(this, arguments);
+    if (url.indexOf('/v2/join') >= 0 && init && init.body) {
+      try {
+        var b = JSON.parse(init.body);
+        if (b.userToken && b.callToken) window.__ofx = { userToken: b.userToken, callToken: b.callToken };
+      } catch (e) {}
+    }
+    return p;
+  };
+  var oo = XMLHttpRequest.prototype.open;
+  var os = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (m, u) { this.__u = u; return oo.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function (body) {
+    if (this.__u && this.__u.indexOf('/v2/join') >= 0 && body) {
+      try {
+        var b = JSON.parse(body);
+        if (b.userToken && b.callToken) window.__ofx = { userToken: b.userToken, callToken: b.callToken };
+      } catch (e) {}
+    }
+    return os.apply(this, arguments);
+  };
+  navigator.mediaDevices.getUserMedia = async function () {
+    const stream = new MediaStream();
+    try {
+      const ac = new AudioContext();
+      const osc = ac.createOscillator();
+      const dst = ac.createMediaStreamDestination();
+      osc.connect(dst); osc.start();
+      dst.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    } catch (e) {}
+    try {
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
+      const ctx = cv.getContext('2d');
+      setInterval(() => ctx.fillRect(0, 0, 320, 240), 500);
+      cv.captureStream(5).getVideoTracks().forEach(t => stream.addTrack(t));
+    } catch (e) {}
+    return stream;
+  };
+  navigator.mediaDevices.enumerateDevices = async function () { return [
+    { deviceId: 'm', kind: 'audioinput', label: 'Mic', groupId: 'g' },
+    { deviceId: 'c', kind: 'videoinput', label: 'Cam', groupId: 'g' },
+  ]; };
+  (async function () {
+    const findBtn = t => [...document.querySelectorAll('button,[role=button]')].find(b => b.textContent.trim().toLowerCase().includes(t));
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 40; i++) {
+      const en = findBtn('enable camera') || findBtn('включить камеру');
+      if (en) { en.click(); await sleep(2000); continue; }
+      const inp = document.querySelector('input[type=text], input[placeholder]');
+      const jb = findBtn('join with video') || findBtn('join with audio') || findBtn('присоединиться с видео') || findBtn('только аудио');
+      if (inp && jb) {
+        const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        set.call(inp, 'ofx-' + Math.random().toString(36).slice(2, 6));
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(400);
+        jb.click();
+        return;
+      }
+      await sleep(1000);
+    }
+  })();
+  return 'ok';
+})()
+"""
+
 /**
  * Solves a provider check in a host-rendered WebView and hands the resulting session back.
  *
@@ -115,6 +188,7 @@ fun CaptchaWebViewDialog(
     proxyHostPort: String?,
     onDismiss: () -> Unit,
     onSolved: (cookies: String, resolvedUrl: String) -> Unit,
+    conferenceMode: Boolean = false,
 ) {
     val context = LocalContext.current
     var challengeSolved by remember(docUrl) { mutableStateOf(false) }
@@ -145,6 +219,9 @@ fun CaptchaWebViewDialog(
 
                 override fun onPageFinished(view: WebView, url: String) {
                     Log.i(TAG, "pageFinished url=$url")
+                    if (conferenceMode) {
+                        view.evaluateJavascript(CONFERENCE_SETUP_JS, null)
+                    }
                 }
 
                 @Suppress("DEPRECATION")
@@ -194,7 +271,10 @@ fun CaptchaWebViewDialog(
     }
 
     LaunchedEffect(docUrl) {
-        val proxy = proxyHostPort
+        if (conferenceMode) {
+            CookieManager.getInstance().removeAllCookies(null)
+        }
+        val proxy = if (conferenceMode) null else proxyHostPort
         if (proxy != null) {
             val cut = proxy.lastIndexOf(':')
             val host = if (cut > 0) proxy.substring(0, cut) else proxy
@@ -243,6 +323,22 @@ fun CaptchaWebViewDialog(
             val solved = runCatching { evalJs(READY_JS) == "true" }.getOrDefault(false)
             if (!solved) continue
 
+            if (conferenceMode) {
+                val captured = runCatching { evalJs("(function () { return window.__ofx ? JSON.stringify(window.__ofx) : ''; })()") }
+                    .getOrDefault("")
+                if (captured.length > 4) {
+                    val ofx = runCatching {
+                        val org = org.json.JSONObject(captured)
+                        org.optString("userToken") + "|" + org.optString("callToken")
+                    }.getOrDefault("")
+                    if (ofx.length > 40 && !ofx.endsWith("|")) {
+                        challengeSolved = true
+                        onSolved(ofx, webView.url.orEmpty())
+                        return@LaunchedEffect
+                    }
+                }
+                return@LaunchedEffect
+            }
             val cookies = collectCookies()
             if (cookies.isNotBlank()) {
                 challengeSolved = true
