@@ -221,6 +221,7 @@ class MobileCallback : Callback {
     }
 
     override fun onRawLog(line: String) {
+        android.util.Log.i("GoRawLog", line.take(600))
         val entry = RawLogEntry(nextLogEntryId.getAndIncrement(), System.currentTimeMillis(), line)
         _rawLog.update { (it + entry).takeLast(MAX_RAW_LOG_ENTRIES) }
     }
