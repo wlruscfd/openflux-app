@@ -26,8 +26,8 @@ android {
         applicationId = "org.openflux.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.0.29"
+        versionCode = 30
+        versionName = "0.1.0"
 
         // x86/x86_64 dropped too - emulator-only, no real phone needs them.
         // armeabi-v7a dropped: the engine ships arm64-v8a only now.
