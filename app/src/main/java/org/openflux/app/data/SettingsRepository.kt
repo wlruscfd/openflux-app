@@ -44,9 +44,6 @@ class SettingsRepository(private val context: Context) {
     val defaultDns: Flow<String> =
         context.dataStore.data.map { it[Keys.DEFAULT_DNS] ?: "77.88.8.8" }
 
-    val verboseLogging: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.VERBOSE_LOGGING] ?: false }
-
     val dynamicTransports: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.DYNAMIC_TRANSPORTS] ?: true }
 
@@ -100,10 +97,6 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.DEFAULT_DNS] = dns }
     }
 
-    suspend fun setVerboseLogging(enabled: Boolean) = withContext(NonCancellable) {
-        context.dataStore.edit { it[Keys.VERBOSE_LOGGING] = enabled }
-    }
-
     suspend fun setDynamicTransports(enabled: Boolean) = withContext(NonCancellable) {
         context.dataStore.edit { it[Keys.DYNAMIC_TRANSPORTS] = enabled }
     }
@@ -140,13 +133,23 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.SOCKS5_PORT] = port }
     }
 
+    fun pinnedQuickFields(profileId: String): Flow<Set<String>?> =
+        context.dataStore.data.map { it[Keys.quickFields(profileId)] }
+
+    suspend fun setPinnedQuickFields(profileId: String, keys: Set<String>) = withContext(NonCancellable) {
+        context.dataStore.edit { it[Keys.quickFields(profileId)] = keys }
+    }
+
+    suspend fun clearPinnedQuickFields(profileId: String) = withContext(NonCancellable) {
+        context.dataStore.edit { it.remove(Keys.quickFields(profileId)) }
+    }
+
     private object Keys {
         val ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
         val LAST_CONNECTED_PROFILE_ID = stringPreferencesKey("last_connected_profile_id")
         val CONNECTION_MODE = stringPreferencesKey("connection_mode")
         val DEFAULT_MTU = intPreferencesKey("default_mtu")
         val DEFAULT_DNS = stringPreferencesKey("default_dns")
-        val VERBOSE_LOGGING = booleanPreferencesKey("verbose_logging")
         val DYNAMIC_TRANSPORTS = booleanPreferencesKey("dynamic_transports")
         val TRANSPORTS_CATALOG_URL = stringPreferencesKey("transports_catalog_url")
         val TRANSPORTS_CHANNEL = stringPreferencesKey("transports_channel")
@@ -156,5 +159,6 @@ class SettingsRepository(private val context: Context) {
         val SPLIT_TUNNEL_SITES_MODE = stringPreferencesKey("split_tunnel_sites_mode")
         val SPLIT_TUNNEL_SITES = stringSetPreferencesKey("split_tunnel_sites")
         val SOCKS5_PORT = intPreferencesKey("socks5_port")
+        fun quickFields(profileId: String) = stringSetPreferencesKey("quick_fields_$profileId")
     }
 }

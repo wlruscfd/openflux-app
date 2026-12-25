@@ -2,11 +2,13 @@
 
 [English](README.md) | **Русский**
 
+Для DION и Контур.Толка обновите узел и приложение вместе. При создании ключа или ручного профиля выберите транспорт и вставьте ссылку на событие DION или комнату Толка с гостевым доступом. Используйте отдельную комнату. Для DION нужен WebRTC DataChannel. Чат используется только для согласования соединения. Подписанный JS-модуль DION входит в сборку. При включённых динамических транспортах приложение устанавливает его один раз. Чтобы использовать встроенный Go-транспорт, отключите модуль. Для независимых обновлений добавьте доверенный адрес индекса и его публичный ключ. Дополнительное сквозное шифрование OpenFlux для этих транспортов недоступно.
+
 Форк [p1neappleXpress/OpenFlux](https://github.com/p1neappleXpress/OpenFlux). Отдельное
 Android-приложение с несколькими переключаемыми профилями, построенное поверх того же Go-ядра
 (`transport`, `tunnel`), что и десктопный клиент/exit-node — через
 [`gomobile bind`](https://pkg.go.dev/golang.org/x/mobile/cmd/gomobile) вместо запуска CLI-бинарника
-отдельным процессом. См. `mobile/` (точка входа gomobile) и `gateway/` (превращает TUN-дескриптор
+отдельным процессом. См. `bridge/` (точка входа gomobile) и `gateway/` (превращает TUN-дескриптор
 Android `VpnService` в TCP-соединения через туннель — аналог `socks5/` того же репозитория, но для
 системного перехвата трафика) в
 [openflux-server](https://github.com/wlruscfd/openflux-server).
@@ -23,17 +25,12 @@ export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<версия>"
 
 ## Сборка
 
-```bash
-# 1. В вашей копии openflux-server: собирает mobile/ в .aar.
-#    Если openflux-server и этот репозиторий лежат рядом друг с другом
-#    именно с такими именами папок, путь по умолчанию сработает сам; иначе
-#    укажите папку app/libs этого репозитория явно:
-#      ./build_android_aar.sh /путь/до/openflux-app/app/libs
-cd ../openflux-server && ./build_android_aar.sh
+Из корня Android-репозитория укажите путь к Go-репозиторию. В общей рабочей папке это `../server`. Скрипт собирает `bridge/` в `app/libs/openflux.aar`.
 
-# 2. Отсюда (корень этого репозитория): собирает APK
-cd ../openflux-app
-gradle assembleDebug        # или ./gradlew, если получится скачать его wrapper-архив
+```bash
+SERVER_DIR=../server
+LIBS_DIR="$PWD/app/libs"
+(cd "$SERVER_DIR" && bash build_android_aar.sh "$LIBS_DIR") && ./gradlew :app:assembleDebug
 ```
 
 Debug-APK окажется в `app/build/outputs/apk/debug/app-debug.apk`.

@@ -12,6 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,10 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import org.openflux.app.R
 import org.openflux.app.data.UsageDay
@@ -55,41 +57,65 @@ fun DeployUsageTab(viewModel: DeployServerDetailViewModel) {
     val keys by viewModel.keys.collectAsState()
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7, 30, 90).forEach { option ->
-                FilterChip(
+        val periods = listOf(7, 30, 90)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            periods.forEachIndexed { index, option ->
+                SegmentedButton(
                     selected = days == option,
                     onClick = { viewModel.setUsageDays(option) },
-                    label = { Text("$option ${stringResource(R.string.deploy_usage_days)}") },
-                )
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = periods.size),
+                ) { Text("$option ${stringResource(R.string.deploy_usage_days)}") }
             }
         }
 
         summary?.let { s ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    UsageRow(stringResource(R.string.deploy_usage_total), formatBytes(s.totalBytesSent))
-                    UsageRow(stringResource(R.string.deploy_usage_today), formatBytes(s.todayBytesSent))
-                    UsageRow(stringResource(R.string.deploy_usage_keys), "${s.enabledKeys}/${s.totalKeys}")
-                    UsageRow(stringResource(R.string.deploy_usage_nodes_online), s.onlineNodes.toString())
-                    if (s.overQuotaKeys > 0) {
-                        UsageRow(stringResource(R.string.deploy_usage_over_quota), s.overQuotaKeys.toString())
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile(stringResource(R.string.deploy_usage_total), formatBytes(s.totalBytesSent), Modifier.weight(1f))
+                    StatTile(stringResource(R.string.deploy_usage_today), formatBytes(s.todayBytesSent), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile(stringResource(R.string.deploy_usage_keys), "${s.enabledKeys}/${s.totalKeys}", Modifier.weight(1f))
+                    StatTile(stringResource(R.string.deploy_usage_nodes_online), s.onlineNodes.toString(), Modifier.weight(1f))
+                }
+                if (s.overQuotaKeys > 0) {
+                    StatTile(
+                        stringResource(R.string.deploy_usage_over_quota),
+                        s.overQuotaKeys.toString(),
+                        Modifier.fillMaxWidth(),
+                        highlight = true,
+                    )
                 }
             }
         }
 
         error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
         }
 
         if (keys.isNotEmpty()) {
+            Text(
+                stringResource(R.string.deploy_usage_key_filter),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp),
+            )
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
-                    selected = keyId == null,
+                    selected = keyId.isNullOrBlank(),
                     onClick = { viewModel.selectUsageKey("") },
                     label = { Text(stringResource(R.string.deploy_usage_all_keys)) },
                 )
@@ -104,8 +130,17 @@ fun DeployUsageTab(viewModel: DeployServerDetailViewModel) {
         }
 
         val series = zeroFilledUsage(if (keyId.isNullOrBlank()) usage else keyUsage, days)
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
             Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    stringResource(R.string.deploy_usage_chart_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                )
                 UsageBarChart(series, Modifier.fillMaxWidth().height(160.dp))
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     series.firstOrNull()?.let {
@@ -134,10 +169,28 @@ fun DeployUsageTab(viewModel: DeployServerDetailViewModel) {
 }
 
 @Composable
-private fun UsageRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, highlight: Boolean = false) {
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlight) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (highlight) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleLarge,
+                color = if (highlight) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 
@@ -164,34 +217,4 @@ private fun UsageBarChart(series: List<UsageDay>, modifier: Modifier = Modifier)
             )
         }
     }
-}
-
-@Composable
-private fun UsageSparkline(series: List<UsageDay>, modifier: Modifier = Modifier) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    Canvas(modifier = modifier) {
-        if (series.size < 2) return@Canvas
-        val peak = series.maxOf { it.totalBytes }.coerceAtLeast(1L)
-        val stepX = size.width / (series.size - 1)
-        val path = Path()
-        series.forEachIndexed { index, day ->
-            val x = index * stepX
-            val y = size.height - (day.totalBytes.toFloat() / peak.toFloat()) * size.height
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path = path, color = lineColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
-    }
-}
-
-private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unit = 0
-    while (value >= 1024 && unit < units.lastIndex) {
-        value /= 1024
-        unit++
-    }
-    return if (value >= 100 || unit == 0) "${value.toInt()} ${units[unit]}"
-    else String.format("%.1f %s", value, units[unit])
 }

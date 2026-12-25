@@ -61,7 +61,7 @@ object ProfileDeepLink {
             requestedMode
         }
         val e2e = json.optBoolean("e2e_encryption", false) &&
-            transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO
+            transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.DION && transport != ManualTransport.KTALK && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO
         Profile(
             id = "",
             name = json.optString("name", ""),

@@ -8,7 +8,7 @@ const val BALANCER_PROFILE_ID = "__balancer__"
 enum class ProfileMode { KEY, MANUAL }
 
 // Despite the name, this is set for both profile modes - see ProfileEditScreen.
-enum class ManualTransport { YANDEX, VOLGA, MAX, YANDEX_MULTISTREAM, MAILRU, BOARDS, MTS, TELEMOST, CUPS, AVITO, BITRIX, PRUFFME, DYNAMIC, SCRIPT }
+enum class ManualTransport { YANDEX, VOLGA, MAX, YANDEX_MULTISTREAM, MAILRU, BOARDS, MTS, TELEMOST, DION, KTALK, CUPS, AVITO, BITRIX, PRUFFME, OK, DYNAMIC, SCRIPT }
 
 /** The wire name mobile.Config and deep links use for a transport - see mobile/mobile.go. */
 fun transportName(t: ManualTransport): String = when (t) {
@@ -20,10 +20,13 @@ fun transportName(t: ManualTransport): String = when (t) {
     ManualTransport.BOARDS -> "boards"
     ManualTransport.MTS -> "mts"
     ManualTransport.TELEMOST -> "telemost"
+    ManualTransport.DION -> "dion"
+    ManualTransport.KTALK -> "ktalk"
     ManualTransport.CUPS -> "cupsonline"
     ManualTransport.AVITO -> "avito"
     ManualTransport.BITRIX -> "bitrix"
     ManualTransport.PRUFFME -> "pruffme"
+    ManualTransport.OK -> "ok"
     ManualTransport.DYNAMIC -> ""
     ManualTransport.SCRIPT -> "script"
 }
@@ -36,10 +39,13 @@ fun parseTransportName(name: String): ManualTransport = when (name) {
     "boards" -> ManualTransport.BOARDS
     "mts" -> ManualTransport.MTS
     "telemost" -> ManualTransport.TELEMOST
+    "dion" -> ManualTransport.DION
+    "ktalk" -> ManualTransport.KTALK
     "cupsonline" -> ManualTransport.CUPS
     "avito" -> ManualTransport.AVITO
     "bitrix" -> ManualTransport.BITRIX
     "pruffme" -> ManualTransport.PRUFFME
+    "ok" -> ManualTransport.OK
     "script" -> ManualTransport.SCRIPT
     else -> if (name.isNotEmpty() && name.matches(Regex("[A-Za-z0-9_-]{1,64}"))) ManualTransport.DYNAMIC else ManualTransport.YANDEX
 }
@@ -56,10 +62,13 @@ fun transportLabel(t: ManualTransport): String = when (t) {
     ManualTransport.BOARDS -> "Boards"
     ManualTransport.MTS -> "MTS"
     ManualTransport.TELEMOST -> "Telemost"
+    ManualTransport.DION -> "DION"
+    ManualTransport.KTALK -> "Контур.Толк"
     ManualTransport.CUPS -> "Cups"
     ManualTransport.AVITO -> "Avito"
     ManualTransport.BITRIX -> "Bitrix"
     ManualTransport.PRUFFME -> "PRUFFME"
+    ManualTransport.OK -> "OK"
     ManualTransport.DYNAMIC -> "Script"
     ManualTransport.SCRIPT -> "Script"
 }

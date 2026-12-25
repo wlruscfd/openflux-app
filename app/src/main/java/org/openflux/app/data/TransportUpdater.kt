@@ -43,7 +43,27 @@ class TransportException(val code: String) : Exception(code)
 class TransportUpdater(private val context: Context, private val settings: SettingsRepository) {
     private val dir: String get() = File(context.filesDir, "transports").absolutePath
 
-    suspend fun scriptsDir(): String? = if (settings.dynamicTransports.first()) dir else null
+    private var dionChecked = false
+
+    @Synchronized
+    private fun seedDion() {
+        val marker = File(dir, ".dion-seeded")
+        if (dionChecked || (marker.exists() && !File(dir, "dion.flux").exists())) return
+        val data = context.assets.open("transports/dion.flux").use { it.readBytes() }
+        val key = context.assets.open("transports/dion.pub").bufferedReader().use { it.readText().trim() }
+        if (Mobile.transportsSeedDion(dir, data, key)) {
+            marker.createNewFile()
+            dionChecked = true
+        }
+    }
+
+    suspend fun scriptsDir(): String? {
+        if (!settings.dynamicTransports.first()) return null
+        return withContext(Dispatchers.IO) {
+            runCatching { seedDion() }
+            dir
+        }
+    }
 
     private suspend fun catalogUrl() = settings.transportsCatalogUrl.first()
 
@@ -51,6 +71,7 @@ class TransportUpdater(private val context: Context, private val settings: Setti
 
     suspend fun list(): List<TransportInfo> = withContext(Dispatchers.IO) {
         runCatching {
+            if (settings.dynamicTransports.first()) runCatching { seedDion() }
             val arr = JSONArray(Mobile.transportsList(dir))
             List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)

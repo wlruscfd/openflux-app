@@ -276,6 +276,11 @@ fun OpenFluxNavHost(
                 DeployServerEditScreen(
                     serverId = rawId?.takeIf { it != "new" },
                     onDone = { navController.popBackStack() },
+                    onDeployStarted = { id ->
+                        navController.navigate("$DEPLOY_DETAIL_ROUTE/$id") {
+                            popUpTo(Destination.Deploy.route)
+                        }
+                    },
                 )
             }
             composable(
@@ -286,6 +291,7 @@ fun OpenFluxNavHost(
                     DeployServerDetailScreen(
                         serverId = id,
                         onEditServer = { navController.navigate("$DEPLOY_EDIT_ROUTE/$it") },
+                        onBack = { navController.popBackStack() },
                     )
                 }
             }
@@ -294,6 +300,12 @@ fun OpenFluxNavHost(
                     onOpenSplitTunnel = { navController.navigate(SPLIT_TUNNEL_ROUTE) },
                     onOpenSiteSplitTunnel = { navController.navigate(SITE_SPLIT_TUNNEL_ROUTE) },
                     onOpenTransports = { navController.navigate(TRANSPORTS_ROUTE) },
+                    onOpenLogs = {
+                        navController.navigate(Destination.Logs.route) {
+                            popUpTo(navController.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(TRANSPORTS_ROUTE) {

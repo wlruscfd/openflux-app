@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Info
@@ -37,7 +39,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,6 +51,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.openflux.app.R
+import org.openflux.app.data.HumanErrors
 import org.openflux.app.vpn.OpenFluxVpnService
 import org.openflux.app.vpn.RawLogEntry
 import org.openflux.app.vpn.TunnelLogEntry
@@ -58,6 +64,21 @@ fun TunnelLogsScreen() {
     val rawEntries by OpenFluxVpnService.callback.rawLog.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
 
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    fun eventsAsText(): String = entries.joinToString("\n") { entry ->
+        "${formatTime(entry.timestampMillis)} [${entry.kind.name}] ${entry.detail}"
+    }
+
+    fun shareLogs() {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, eventsAsText())
+        }
+        context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.logs_share)))
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(top = 24.dp, start = 24.dp, end = 24.dp, bottom = 8.dp),
     ) {
@@ -67,8 +88,18 @@ fun TunnelLogsScreen() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.nav_logs), style = MaterialTheme.typography.headlineSmall)
-            IconButton(onClick = { OpenFluxVpnService.callback.clearLog() }) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.logs_clear))
+            Row {
+                IconButton(onClick = {
+                    clipboard.setText(AnnotatedString(eventsAsText()))
+                }) {
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.logs_copy_all))
+                }
+                IconButton(onClick = { shareLogs() }) {
+                    Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.logs_share))
+                }
+                IconButton(onClick = { OpenFluxVpnService.callback.clearLog() }) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.logs_clear))
+                }
             }
         }
 
@@ -115,8 +146,7 @@ private fun RawLogRow(entry: RawLogEntry) {
 @Composable
 private fun LogRow(entry: TunnelLogEntry) {
     val tone = toneFor(entry.kind)
-    // ERROR already inlines entry.detail into its own logText() line, so only offer to expand it otherwise.
-    val hasHiddenDetail = entry.detail.isNotBlank() && entry.kind != TunnelLogKind.ERROR
+    val hasHiddenDetail = entry.detail.isNotBlank()
     var expanded by remember(entry.id) { mutableStateOf(false) }
 
     Row(
@@ -179,7 +209,7 @@ private fun logText(entry: TunnelLogEntry): String = when (entry.kind) {
     TunnelLogKind.STARTING -> stringResource(R.string.logs_starting)
     TunnelLogKind.STARTED -> stringResource(R.string.logs_started)
     TunnelLogKind.STOPPED -> stringResource(R.string.logs_stopped)
-    TunnelLogKind.ERROR -> stringResource(R.string.logs_error, entry.detail)
+    TunnelLogKind.ERROR -> stringResource(HumanErrors.messageFor(entry.detail))
     TunnelLogKind.ATTEMPT_CONNECTING -> stringResource(R.string.logs_attempt_connecting, entry.attempt)
     TunnelLogKind.ATTEMPT_CONNECTED -> stringResource(R.string.logs_attempt_connected, entry.attempt)
     TunnelLogKind.ATTEMPT_RETRY -> stringResource(

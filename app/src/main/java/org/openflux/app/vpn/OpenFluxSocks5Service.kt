@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mobile.Mobile
 import org.openflux.app.MainActivity
@@ -64,6 +65,7 @@ class OpenFluxSocks5Service : Service() {
 
         connectJob = serviceScope.launch {
             previousConnectJob?.cancelAndJoin()
+            if (!isActive) return@launch
             val app = application as OpenFluxApplication
             val profile = app.profileRepository.getById(profileId)
             if (profile == null) {
@@ -89,6 +91,7 @@ class OpenFluxSocks5Service : Service() {
             Log.i("OpenFluxSocks5", "start() profile=$profileId listen=$listenAddr")
 
             runCatching { Mobile.stopSocks5Proxy() }
+            if (!isActive) return@launch
 
             try {
                 Mobile.startSocks5Proxy(profile.toStartTunnelConfigJson(scriptsDir = app.transportUpdater.scriptsDir()), listenAddr, callback)
@@ -98,6 +101,11 @@ class OpenFluxSocks5Service : Service() {
                 callback.onStatus("error:${t.message}")
                 app.profileHealthStore.recordFailure(profile.id, t.message ?: "startSocks5Proxy failed")
                 stopSelf()
+                return@launch
+            }
+
+            if (!isActive) {
+                runCatching { Mobile.stopSocks5Proxy() }
                 return@launch
             }
 

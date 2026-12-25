@@ -2,6 +2,7 @@ package org.openflux.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,8 +10,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.RectangleShape
@@ -59,6 +65,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import org.openflux.app.data.resolveQuickFields
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mobile.Mobile
@@ -74,6 +82,8 @@ import org.openflux.app.data.transportLabel
 import org.openflux.app.vpn.OpenFluxSocks5Service
 import org.openflux.app.vpn.OpenFluxVpnService
 import org.openflux.app.vpn.TunnelStatus
+
+private data class PinnedQuickFields(val loaded: Boolean, val keys: Set<String>?)
 
 internal data class HomeState(
     val profiles: List<Profile> = emptyList(),
@@ -98,6 +108,10 @@ class HomeViewModel(
 
     fun setActive(id: String) {
         viewModelScope.launch { settingsRepository.setActiveProfileId(id) }
+    }
+
+    fun saveProfile(profile: Profile) {
+        viewModelScope.launch { profileRepository.save(profile) }
     }
 }
 
@@ -181,67 +195,90 @@ fun HomeScreen(
     val captchaDialogShowing = captchaUrl != null
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().animateContentSize(),
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ConnectionButton(
-                    state = buttonState,
-                    label = statusLabel(
-                        if (socks5Active) socks5Status else status,
-                        if (socks5Active) socks5ChannelReady else channelReady,
-                        if (socks5Active) socks5RetryDetail else lastRetryDetail,
-                        captchaPending,
-                        captchaDialogShowing,
-                        if (socks5Active) socks5ConnectivityOk else connectivityOk,
-                    ),
-                    // Starting one mode now stops the other, so neither button has to be disabled
-                    // for the other - that coupling is what used to leave both unusable.
-                    enabled = buttonState != ConnectionButtonState.Idle || connectTarget != null,
+            Spacer(Modifier.height(32.dp))
+            ConnectionButton(
+                state = buttonState,
+                label = statusLabel(
+                    if (socks5Active) socks5Status else status,
+                    if (socks5Active) socks5ChannelReady else channelReady,
+                    if (socks5Active) socks5RetryDetail else lastRetryDetail,
+                    captchaPending,
+                    captchaDialogShowing,
+                    if (socks5Active) socks5ConnectivityOk else connectivityOk,
+                ),
+                // Starting one mode now stops the other, so neither button has to be disabled
+                // for the other - that coupling is what used to leave both unusable.
+                enabled = buttonState != ConnectionButtonState.Idle || connectTarget != null,
+                onClick = {
+                    when {
+                        socks5Active -> onSocks5StopRequested()
+                        vpnActive -> onDisconnectRequested()
+                        connectionMode == ConnectionMode.SOCKS5 -> connectTarget?.let { onSocks5Requested(it.id) }
+                        else -> connectTarget?.let { onConnectRequested(it.id) }
+                    }
+                },
+            )
+
+            if (captchaPending && !captchaDialogShowing) {
+                TextButton(
                     onClick = {
-                        when {
-                            socks5Active -> onSocks5StopRequested()
-                            vpnActive -> onDisconnectRequested()
-                            connectionMode == ConnectionMode.SOCKS5 -> connectTarget?.let { onSocks5Requested(it.id) }
-                            else -> connectTarget?.let { onConnectRequested(it.id) }
-                        }
+                        OpenFluxVpnService.callback.reopenCaptchaPrompt()
+                        OpenFluxSocks5Service.callback.reopenCaptchaPrompt()
                     },
-                )
-
-                if (captchaPending && !captchaDialogShowing) {
-                    TextButton(
-                        onClick = {
-                            OpenFluxVpnService.callback.reopenCaptchaPrompt()
-                            OpenFluxSocks5Service.callback.reopenCaptchaPrompt()
-                        },
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
-                        Text(stringResource(R.string.home_solve_check))
-                    }
-                }
-
-                Box(
-                    modifier = Modifier.height(24.dp),
-                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    if (anyActive) {
-                        val live = if (socks5Active) socks5Stats else stats
-                        TrafficLine(sent = live.bytesSent, received = live.bytesReceived)
-                    }
-                }
-
-                if (connectionMode == ConnectionMode.SOCKS5 && socks5Active) {
-                    Socks5Hint(port = socks5Port)
+                    Text(stringResource(R.string.home_solve_check))
                 }
             }
+
+            Box(
+                modifier = Modifier.height(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (anyActive) {
+                    val live = if (socks5Active) socks5Stats else stats
+                    TrafficLine(sent = live.bytesSent, received = live.bytesReceived)
+                }
+            }
+
+            if (connectionMode == ConnectionMode.SOCKS5 && socks5Active) {
+                Socks5Hint(port = socks5Port)
+            }
+
+            val quickProfile = if (isBalancerSelected) null else activeProfile
+            if (quickProfile != null && quickProfile.manualTransport == org.openflux.app.data.ManualTransport.OK) {
+                OkPowerCard(
+                    profile = quickProfile,
+                    tunnelActive = anyActive,
+                    onSave = viewModel::saveProfile,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
+            if (quickProfile != null) {
+                val pinnedState by remember(quickProfile.id) {
+                    app.settingsRepository.pinnedQuickFields(quickProfile.id).map { PinnedQuickFields(true, it) }
+                }.collectAsState(initial = PinnedQuickFields(false, null))
+                if (pinnedState.loaded) {
+                    QuickSettingsCard(
+                        profile = quickProfile,
+                        fields = quickProfile.resolveQuickFields(pinnedState.keys),
+                        tunnelActive = anyActive,
+                        onSave = viewModel::saveProfile,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
 
         var sheetOpen by remember { mutableStateOf(false) }
@@ -336,80 +373,85 @@ private fun ProfilePickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            Text(
-                text = stringResource(R.string.home_profile_selector_select),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
+            item {
+                Text(
+                    text = stringResource(R.string.home_profile_selector_select),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
 
             if (showBalancer) {
-                val balancerActive = (pendingId ?: activeProfileId) == BALANCER_PROFILE_ID
-                val balancerBackground by animateColorAsState(
-                    targetValue = if (balancerActive) {
-                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                    } else {
-                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.18f)
-                    },
-                    label = "balancerRowBackground",
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(balancerBackground)
-                        .clickable {
-                            if (activeProfileId == BALANCER_PROFILE_ID) {
-                                onDismiss()
-                                return@clickable
-                            }
-                            pendingId = BALANCER_PROFILE_ID
-                            onSelect(BALANCER_PROFILE_ID)
-                            scope.launch {
-                                delay(260)
-                                onDismiss()
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Shuffle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
+                item {
+                    val balancerActive = (pendingId ?: activeProfileId) == BALANCER_PROFILE_ID
+                    val balancerBackground by animateColorAsState(
+                        targetValue = if (balancerActive) {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.18f)
+                        },
+                        label = "balancerRowBackground",
                     )
-                    Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(
-                            text = stringResource(R.string.balancer_profile_name),
-                            color = MaterialTheme.colorScheme.tertiary,
-                        )
-                        Text(
-                            text = stringResource(R.string.balancer_profile_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = balancerActive,
-                        enter = scaleIn() + fadeIn(),
-                        exit = scaleOut() + fadeOut(),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(balancerBackground)
+                            .clickable {
+                                if (activeProfileId == BALANCER_PROFILE_ID) {
+                                    onDismiss()
+                                    return@clickable
+                                }
+                                pendingId = BALANCER_PROFILE_ID
+                                onSelect(BALANCER_PROFILE_ID)
+                                scope.launch {
+                                    delay(260)
+                                    onDismiss()
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Check,
+                            imageVector = Icons.Filled.Shuffle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
                         )
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.balancer_profile_name),
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                text = stringResource(R.string.balancer_profile_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = balancerActive,
+                            enter = scaleIn() + fadeIn(),
+                            exit = scaleOut() + fadeOut(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                            )
+                        }
                     }
                 }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
             }
 
-            profiles.forEach { profile ->
+            items(profiles, key = { it.id }) { profile ->
                 val active = profile.id == (pendingId ?: activeProfileId)
                 val background by animateColorAsState(
                     targetValue = if (active) {

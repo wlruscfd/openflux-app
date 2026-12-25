@@ -17,6 +17,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mobile.Mobile
 import mobile.Protector
@@ -109,6 +110,7 @@ class OpenFluxVpnService : VpnService(), Protector {
             // flight, so without waiting here this job could call startTunnel while the stale one
             // is still inside it - Go's StartTunnel then rejects both with "call StopTunnel first".
             previousConnectJob?.cancelAndJoin()
+            if (!isActive) return@launch
             val app = application as OpenFluxApplication
             val profile = app.profileRepository.getById(profileId)
             if (profile == null) {
@@ -142,7 +144,6 @@ class OpenFluxVpnService : VpnService(), Protector {
 
             val siteSplitMode = app.settingsRepository.splitTunnelSitesMode.first()
             val siteSplitSites = app.settingsRepository.splitTunnelSites.first()
-            val verboseLogging = app.settingsRepository.verboseLogging.first()
             val scriptsDir = app.transportUpdater.scriptsDir()
 
             val pfd = try {
@@ -161,6 +162,10 @@ class OpenFluxVpnService : VpnService(), Protector {
             // detachFd() hands raw fd ownership to Go; do not use `pfd` after this point.
             val fd = pfd.detachFd()
             establishedFd = fd
+            if (!isActive) {
+                releaseEstablishedFd()
+                return@launch
+            }
 
             // Guards against a stale session Go still thinks is running - e.g. a superseded
             // connect() whose startTunnel call won the race before cancelAndJoin caught up above.
@@ -170,16 +175,26 @@ class OpenFluxVpnService : VpnService(), Protector {
             try {
                 Mobile.startTunnel(
                     fd.toLong(),
-                    profile.toStartTunnelConfigJson(siteSplitMode, siteSplitSites, verboseLogging, scriptsDir),
+                    profile.toStartTunnelConfigJson(siteSplitMode, siteSplitSites, scriptsDir = scriptsDir),
                     this@OpenFluxVpnService,
                     callback,
                 )
             } catch (t: Throwable) {
+                releaseEstablishedFd()
                 callback.onStatus("error:${t.message}")
                 // Only this counts against the profile: a lost VPN slot or a missing permission is
                 // the device's state, and blaming the config for it would poison the balancer.
                 app.profileHealthStore.recordFailure(profile.id, t.message ?: "startTunnel failed")
                 stopSelf()
+                return@launch
+            }
+            establishedFd = null
+
+            // startTunnel can win the race against a cancel that already tore the service down.
+            // Leaving it running would keep the VPN interface and its notification alive with no
+            // owner left to stop them.
+            if (!isActive) {
+                runCatching { Mobile.stopTunnel() }
                 return@launch
             }
 
@@ -189,6 +204,19 @@ class OpenFluxVpnService : VpnService(), Protector {
             if (profile.autoReconnect) registerNetworkCallback()
             updateNotification(getString(R.string.vpn_notification_connected, profile.name))
             healthChecker.start()
+        }
+    }
+
+    // The detached fd belongs to Go only once startTunnel has actually accepted it. If the attempt
+    // failed earlier, or was cancelled before the call, this process still owns it and the Android
+    // VPN interface would stay up until the process dies.
+    private fun releaseEstablishedFd() {
+        val fd = establishedFd ?: return
+        establishedFd = null
+        runCatching {
+            if (java.io.File("/proc/self/fd/$fd").exists()) {
+                android.os.ParcelFileDescriptor.adoptFd(fd).close()
+            }
         }
     }
 

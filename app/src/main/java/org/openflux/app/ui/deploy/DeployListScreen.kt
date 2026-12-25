@@ -1,7 +1,26 @@
 package org.openflux.app.ui.deploy
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
+import org.openflux.app.data.TlsMode
+import org.openflux.app.ui.StatusChip
+import org.openflux.app.ui.StatusTone
+
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -118,6 +137,7 @@ fun DeployListScreen(onAddServer: () -> Unit, onOpenServer: (String) -> Unit) {
         factory = viewModelFactory { initializer { DeployListViewModel(app.deployServerRepository) } },
     )
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         floatingActionButton = {
@@ -161,11 +181,12 @@ fun DeployListScreen(onAddServer: () -> Unit, onOpenServer: (String) -> Unit) {
             }
 
             if (state.servers.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.deploy_empty), textAlign = TextAlign.Center)
-                }
+                DeployEmptyState(onAddServer = onAddServer, modifier = Modifier.weight(1f))
             } else {
-                LazyColumn(Modifier.weight(1f)) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                ) {
                     items(state.servers, key = { it.id }) { server ->
                         DeployServerRow(
                             server = server,
@@ -175,11 +196,54 @@ fun DeployListScreen(onAddServer: () -> Unit, onOpenServer: (String) -> Unit) {
                             onClick = { onOpenServer(server.id) },
                             onToggleSelected = { viewModel.toggleSelected(server.id) },
                             onDeployNow = { viewModel.deploy(server) },
+                            onOpenPanel = { openUrl(context, server.baseUrl + "/admin/") },
                             modifier = Modifier.animateItem(),
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DeployEmptyState(onAddServer: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.size(72.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.Dns,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.deploy_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Text(
+            stringResource(R.string.deploy_empty_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        FilledTonalButton(onClick = onAddServer, modifier = Modifier.padding(top = 20.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.deploy_add_server))
         }
     }
 }
@@ -193,69 +257,123 @@ private fun DeployServerRow(
     onClick: () -> Unit,
     onToggleSelected: () -> Unit,
     onDeployNow: () -> Unit,
+    onOpenPanel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val nodeMissing = status == DeployStatus.SUCCESS && server.nodeTokenMissing
-    val statusTint by animateColorAsState(
-        if (nodeMissing) MaterialTheme.colorScheme.error else statusColor(status),
-        tween(220),
-        label = "deployStatusTint",
-    )
+    val tone = when {
+        nodeMissing -> StatusTone.WARNING
+        else -> when (status) {
+            DeployStatus.NONE -> StatusTone.NEUTRAL
+            DeployStatus.RUNNING -> StatusTone.BUSY
+            DeployStatus.SUCCESS -> StatusTone.GOOD
+            DeployStatus.FAILED -> StatusTone.ERROR
+        }
+    }
+    val chipText = if (nodeMissing) stringResource(R.string.deploy_node_missing_short) else statusLabel(status)
+    val lastDeploy = if (server.lastDeployAt > 0 && status != DeployStatus.RUNNING) {
+        DateUtils.getRelativeTimeSpanString(
+            server.lastDeployAt,
+            System.currentTimeMillis(),
+            DateUtils.MINUTE_IN_MILLIS,
+        ).toString()
+    } else {
+        null
+    }
+
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         onClick = onClick,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = if (status == DeployStatus.FAILED) {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
             } else {
-                CardDefaults.cardColors().containerColor
+                MaterialTheme.colorScheme.surfaceContainerLow
             },
         ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(checked = selected, onCheckedChange = { onToggleSelected() })
-            Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                Text(server.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    server.host,
+                    server.name.ifBlank { server.host },
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${server.username}@${server.host}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            }
+            StatusChip(text = chipText, tone = tone)
+        }
+        if (status == DeployStatus.RUNNING) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text(
+                    currentStep ?: stringResource(R.string.deploy_status_running),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                lastDeploy?.let { stringResource(R.string.deploy_last_deploy, it) } ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onClick) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Article,
+                    contentDescription = stringResource(R.string.deploy_action_logs),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (status == DeployStatus.SUCCESS && server.tlsMode != TlsMode.HTTP) {
+                IconButton(onClick = onOpenPanel) {
                     Icon(
-                        if (nodeMissing) Icons.Filled.Error else statusIcon(status),
-                        contentDescription = null,
-                        tint = statusTint,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        when {
-                            status == DeployStatus.RUNNING && currentStep != null -> currentStep
-                            nodeMissing -> stringResource(R.string.deploy_node_missing_short)
-                            else -> statusLabel(status)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = statusTint,
-                        modifier = Modifier.padding(start = 4.dp),
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = stringResource(R.string.deploy_action_open_panel),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
-            // A plain icon button, not a full text button, so the name/status Column keeps most of the row's width.
-            if (status == DeployStatus.RUNNING) {
-                CircularProgressIndicator(modifier = Modifier.padding(horizontal = 8.dp).size(24.dp), strokeWidth = 2.dp)
-            } else {
+            if (status != DeployStatus.RUNNING) {
                 IconButton(onClick = onDeployNow) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.deploy_detail_deploy_now))
+                    Icon(
+                        if (status == DeployStatus.NONE) Icons.Filled.PlayArrow else Icons.Outlined.Replay,
+                        contentDescription = stringResource(
+                            if (status == DeployStatus.NONE) R.string.deploy_detail_deploy_now else R.string.deploy_action_retry,
+                        ),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
+    }
+}
+
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 

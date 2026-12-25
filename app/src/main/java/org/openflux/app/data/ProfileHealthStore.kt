@@ -14,7 +14,7 @@ data class ProfileHealth(
     val latencyMs: Long = 0,
 )
 
-private const val PREFS = "profile_health"
+private const val PREFS = "profile_health_v2"
 private const val K_OK = "ok"
 private const val K_FAIL = "fail"
 private const val K_LAST_OK = "lastOk"
@@ -42,11 +42,14 @@ class ProfileHealthStore(context: Context) {
 
     fun of(profileId: String): ProfileHealth? = _health.value[profileId]
 
-    fun recordLatency(profileId: String, latencyMs: Long) {
-        val h = _health.value[profileId] ?: ProfileHealth(0, 0, 0, 0, "")
-        val updated = h.copy(latencyMs = latencyMs, lastSuccessAt = System.currentTimeMillis())
-        _health.value = _health.value + (profileId to updated)
-        persist(profileId, updated)
+    fun recordPingSuccess(profileId: String, latencyMs: Long) {
+        val current = of(profileId) ?: ProfileHealth(0, 0, 0, 0, "")
+        val next = current.copy(
+            successes = current.successes + 1,
+            latencyMs = latencyMs,
+            lastSuccessAt = System.currentTimeMillis(),
+        )
+        persist(profileId, next)
     }
 
     fun recordSuccess(profileId: String) {
@@ -74,6 +77,7 @@ class ProfileHealthStore(context: Context) {
             .remove("$profileId.$K_LAST_OK")
             .remove("$profileId.$K_LAST_FAIL")
             .remove("$profileId.$K_REASON")
+            .remove("$profileId.$K_LATENCY")
             .apply()
         _health.value = _health.value - profileId
     }

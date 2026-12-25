@@ -50,6 +50,7 @@ import org.openflux.app.data.ManualTransport
 import org.openflux.app.data.Profile
 import org.openflux.app.data.ProfileMode
 import org.openflux.app.data.ProfileRepository
+import org.openflux.app.data.SettingsRepository
 import org.openflux.app.data.PushFailure
 import org.openflux.app.data.PushRoute
 import org.openflux.app.LocalOpenFluxApp
@@ -86,9 +87,10 @@ class ProfileEditViewModel(private val repository: ProfileRepository) : ViewMode
         }
     }
 
-    fun save(profile: Profile, onSaved: () -> Unit) {
+    fun save(profile: Profile, pinnedQuickFields: Set<String>?, settings: SettingsRepository, onSaved: () -> Unit) {
         viewModelScope.launch {
-            repository.save(profile)
+            val saved = repository.save(profile)
+            if (pinnedQuickFields != null) settings.setPinnedQuickFields(saved.id, pinnedQuickFields)
             onSaved()
         }
     }
@@ -183,6 +185,10 @@ fun ProfileEditScreen(
     var tunnelPickerOpen by remember { mutableStateOf(false) }
     var cookieTargetFor by remember { mutableStateOf<Profile?>(null) }
     var refreshingDoc by remember { mutableStateOf(false) }
+    var pinnedQuickFields by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(profileId) {
+        if (profileId != null) pinnedQuickFields = app.settingsRepository.pinnedQuickFields(profileId).first()
+    }
     val scope = rememberCoroutineScope()
     var cookieTunnelPending by remember { mutableStateOf(false) }
     var cookieTunnelError by remember { mutableStateOf<String?>(null) }
@@ -308,6 +314,18 @@ fun ProfileEditScreen(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                         FilterChip(
+                            selected = current.manualTransport == ManualTransport.DION,
+                            onClick = { profile = current.copy(manualTransport = ManualTransport.DION) },
+                            label = { Text(stringResource(R.string.profile_edit_transport_dion)) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                        FilterChip(
+                            selected = current.manualTransport == ManualTransport.KTALK,
+                            onClick = { profile = current.copy(manualTransport = ManualTransport.KTALK) },
+                            label = { Text(stringResource(R.string.profile_edit_transport_ktalk)) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                        FilterChip(
                             selected = current.manualTransport == ManualTransport.CUPS,
                             onClick = { profile = current.copy(manualTransport = ManualTransport.CUPS) },
                             label = { Text(stringResource(R.string.profile_edit_transport_cups)) },
@@ -369,12 +387,16 @@ fun ProfileEditScreen(
                         OutlinedTextField(
                             value = current.docUrl,
                             onValueChange = { profile = current.copy(docUrl = it) },
-                            label = { Text(stringResource(R.string.profile_edit_doc_url)) },
+                            label = { Text(stringResource(when (current.manualTransport) {
+                                    ManualTransport.DION -> R.string.deploy_keys_doc_url_dion
+                                    ManualTransport.KTALK -> R.string.deploy_keys_doc_url_ktalk
+                                    else -> R.string.profile_edit_doc_url
+                                })) },
                             supportingText = { Text(stringResource(R.string.profile_edit_doc_url_key_hint)) },
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         )
                     }
-                    if (current.keyToken.isNotBlank()) {
+                    if (current.keyToken.isNotBlank() && current.manualTransport != ManualTransport.DION && current.manualTransport != ManualTransport.KTALK) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -427,13 +449,29 @@ fun ProfileEditScreen(
                             label = { Text(stringResource(R.string.profile_edit_transport_boards)) },
                             modifier = Modifier.padding(start = 8.dp),
                         )
+                        FilterChip(
+                            selected = current.manualTransport == ManualTransport.DION,
+                            onClick = { profile = current.copy(manualTransport = ManualTransport.DION) },
+                            label = { Text(stringResource(R.string.profile_edit_transport_dion)) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                        FilterChip(
+                            selected = current.manualTransport == ManualTransport.KTALK,
+                            onClick = { profile = current.copy(manualTransport = ManualTransport.KTALK) },
+                            label = { Text(stringResource(R.string.profile_edit_transport_ktalk)) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                     when (current.manualTransport) {
-                        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.DYNAMIC, ManualTransport.SCRIPT -> {
+                        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.DION, ManualTransport.KTALK, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.OK, ManualTransport.DYNAMIC, ManualTransport.SCRIPT -> {
                             OutlinedTextField(
                                 value = current.docUrl,
                                 onValueChange = { profile = current.copy(docUrl = it) },
-                                label = { Text(stringResource(R.string.profile_edit_doc_url)) },
+                                label = { Text(stringResource(when (current.manualTransport) {
+                                    ManualTransport.DION -> R.string.deploy_keys_doc_url_dion
+                                    ManualTransport.KTALK -> R.string.deploy_keys_doc_url_ktalk
+                                    else -> R.string.profile_edit_doc_url
+                                })) },
                                 supportingText = if (current.manualTransport == ManualTransport.YANDEX) {
                                     { Text(stringResource(R.string.profile_edit_doc_url_yandex_hint)) }
                                 } else {
@@ -441,6 +479,15 @@ fun ProfileEditScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             )
+                            if (current.manualTransport == ManualTransport.OK) {
+                                OutlinedTextField(
+                                    value = current.guestTokens,
+                                    onValueChange = { profile = current.copy(guestTokens = it) },
+                                    label = { Text(stringResource(R.string.profile_edit_ok_auth)) },
+                                    supportingText = { Text(stringResource(R.string.profile_edit_ok_auth_hint)) },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                                )
+                            }
                         }
                         ManualTransport.MAX -> {
                             OutlinedTextField(
@@ -470,6 +517,12 @@ fun ProfileEditScreen(
                     }
                 }
             }
+
+            QuickFieldPinSection(
+                profile = current,
+                pinnedKeys = pinnedQuickFields,
+                onChange = { pinnedQuickFields = it },
+            )
 
             Text(stringResource(R.string.profile_edit_advanced), modifier = Modifier.padding(top = 24.dp))
             IntTextField(
@@ -564,7 +617,7 @@ fun ProfileEditScreen(
             }
 
             Row(modifier = Modifier.padding(top = 24.dp)) {
-                Button(onClick = { viewModel.save(current, onDone) }) {
+                Button(onClick = { viewModel.save(current, pinnedQuickFields, app.settingsRepository, onDone) }) {
                     Text(stringResource(R.string.profile_edit_save))
                 }
                 OutlinedButton(onClick = onDone, modifier = Modifier.padding(start = 12.dp)) {

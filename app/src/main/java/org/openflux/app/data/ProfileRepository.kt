@@ -74,7 +74,7 @@ class ProfileRepository(
             dnsUpstream = dnsUpstream,
             forceBootstrapDns = forceBootstrapDns,
             autoReconnect = autoReconnect,
-            e2eEncryption = e2eEncryption && transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO && transport != ManualTransport.BITRIX && transport != ManualTransport.PRUFFME && transport != ManualTransport.DYNAMIC && transport != ManualTransport.SCRIPT,
+            e2eEncryption = e2eEncryption && transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.DION && transport != ManualTransport.KTALK && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO && transport != ManualTransport.BITRIX && transport != ManualTransport.PRUFFME && transport != ManualTransport.DYNAMIC && transport != ManualTransport.SCRIPT,
         )
     }
 }
@@ -83,7 +83,6 @@ class ProfileRepository(
 fun Profile.toStartTunnelConfigJson(
     siteSplitMode: SplitTunnelMode = SplitTunnelMode.OFF,
     siteSplitSites: Set<String> = emptySet(),
-    verboseLogging: Boolean = false,
     scriptsDir: String? = null,
 ): String = JSONObject().apply {
     put("mode", "manual")
@@ -93,7 +92,7 @@ fun Profile.toStartTunnelConfigJson(
         put("session", guestTokens)
     }
     when (manualTransport) {
-        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME -> put("doc_url", docUrl)
+        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.DION, ManualTransport.KTALK, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.OK -> put("doc_url", docUrl)
         ManualTransport.DYNAMIC -> put("doc_url", docUrl)
         ManualTransport.SCRIPT -> {
             put("script_id", scriptId)
@@ -108,18 +107,26 @@ fun Profile.toStartTunnelConfigJson(
     }
     put("mtu", mtu)
     put("dns_upstream", dnsUpstream)
+    if (manualTransport == ManualTransport.OK) {
+        put("ok_streams", okStreams())
+        if (guestTokens.isNotBlank()) {
+            if (guestTokens.contains('=') || guestTokens.contains(';')) {
+                put("ok_cookies", guestTokens)
+            } else {
+                put("ok_auth_token", guestTokens)
+            }
+        }
+    }
     if (keyToken.isNotBlank()) {
         put("key_token", keyToken)
-        if (e2eEncryption && manualTransport != ManualTransport.MAILRU && manualTransport != ManualTransport.BOARDS && manualTransport != ManualTransport.TELEMOST && manualTransport != ManualTransport.CUPS && manualTransport != ManualTransport.AVITO && manualTransport != ManualTransport.BITRIX && manualTransport != ManualTransport.PRUFFME && manualTransport != ManualTransport.DYNAMIC && manualTransport != ManualTransport.SCRIPT) {
+        if (e2eEncryption && manualTransport != ManualTransport.MAILRU && manualTransport != ManualTransport.BOARDS && manualTransport != ManualTransport.TELEMOST && manualTransport != ManualTransport.DION && manualTransport != ManualTransport.KTALK && manualTransport != ManualTransport.CUPS && manualTransport != ManualTransport.AVITO && manualTransport != ManualTransport.BITRIX && manualTransport != ManualTransport.PRUFFME && manualTransport != ManualTransport.OK && manualTransport != ManualTransport.DYNAMIC && manualTransport != ManualTransport.SCRIPT) {
             put("e2e_encryption", true)
         }
     }
     if (forceBootstrapDns.isNotBlank()) {
         put("force_bootstrap_dns", forceBootstrapDns)
     }
-    if (verboseLogging) {
-        put("verbose_logging", true)
-    }
+    put("verbose_logging", true)
     if (scriptsDir != null) {
         put("scripts_dir", scriptsDir)
     }

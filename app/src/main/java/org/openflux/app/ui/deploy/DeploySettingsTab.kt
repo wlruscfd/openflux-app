@@ -2,18 +2,27 @@ package org.openflux.app.ui.deploy
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,143 +34,187 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
-import androidx.compose.ui.graphics.Color
 import org.openflux.app.R
-import org.openflux.app.data.AdminIngestToken
+import org.openflux.app.ui.SettingsDivider
+import org.openflux.app.ui.SettingsRow
+import org.openflux.app.ui.SettingsSection
+import org.openflux.app.ui.SettingsSwitchRow
+import org.openflux.app.ui.StatusChip
+import org.openflux.app.ui.StatusTone
 
-private val NodeActiveGreen = Color(0xFF10B981)
-
-// A deployed server always has exactly one exit node, so this shows that single node, not a general nodes list.
 @Composable
 fun DeploySettingsTab(viewModel: DeployServerDetailViewModel) {
     val server by viewModel.server.collectAsState()
     val nodes by viewModel.nodes.collectAsState()
     val ingestTokens by viewModel.ingestTokens.collectAsState()
+    var createTokenOpen by remember { mutableStateOf(false) }
     var ingestLabel by remember { mutableStateOf("") }
+    var rotateConfirm by remember { mutableStateOf(false) }
 
     val node = server?.let { s -> nodes.firstOrNull { it.name == s.nodeName } }
 
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
         item {
-            Card(Modifier.fillMaxWidth().padding(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.deploy_settings_node_section), style = MaterialTheme.typography.titleMedium)
-                    if (node != null) {
-                        Text(
-                            stringResource(R.string.deploy_settings_node_status, nodeStatusLabel(node.status)),
-                            color = if (node.status == "active") NodeActiveGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
-                        Text(stringResource(R.string.deploy_settings_node_max_keys, node.maxKeys))
-                        Text(
-                            stringResource(
-                                R.string.deploy_settings_node_heartbeat,
-                                formatHeartbeat(node.lastHeartbeatAt)
-                                    ?: stringResource(R.string.deploy_settings_node_never),
-                            ),
-                        )
-                        OutlinedButton(
-                            onClick = { viewModel.rotateNodeToken(node.id) },
-                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                        ) { Text(stringResource(R.string.deploy_settings_rotate_token)) }
-                    } else {
+            SettingsSection(title = stringResource(R.string.deploy_settings_node_section), icon = Icons.Outlined.Dns) {
+                if (node == null) {
+                    Column(Modifier.padding(16.dp)) {
                         Text(
                             stringResource(R.string.deploy_settings_node_missing),
-                            modifier = Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
+                        FilledTonalButton(
                             onClick = { server?.let { viewModel.createNode(it.nodeName, it.nodeMaxKeys) } },
-                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         ) { Text(stringResource(R.string.deploy_settings_register_node)) }
                     }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                server?.nodeName.orEmpty().ifBlank { node.name },
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.deploy_settings_node_heartbeat,
+                                    formatTimestamp(node.lastHeartbeatAt)
+                                        ?: stringResource(R.string.deploy_settings_node_never),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        StatusChip(
+                            text = nodeStatusLabel(node.status),
+                            tone = if (node.status == "active") StatusTone.GOOD else StatusTone.WARNING,
+                        )
+                    }
+                    SettingsDivider()
+                    SettingsRow(title = stringResource(R.string.deploy_settings_node_max_keys, node.maxKeys))
+                    SettingsDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.deploy_settings_rotate_token),
+                        summary = stringResource(R.string.deploy_settings_rotate_token_hint),
+                        icon = Icons.Outlined.Autorenew,
+                        onClick = { rotateConfirm = true },
+                        showChevron = false,
+                    )
                 }
             }
+        }
 
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        item {
+            SettingsSection(title = stringResource(R.string.deploy_settings_ingest_section), icon = Icons.Outlined.VpnKey) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.deploy_settings_ingest_section), style = MaterialTheme.typography.titleMedium)
                     Text(
                         stringResource(R.string.deploy_settings_ingest_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    FilledTonalButton(
+                        onClick = { createTokenOpen = true },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.deploy_settings_ingest_create))
+                    }
+                }
+                SettingsDivider()
+                if (ingestTokens.isEmpty()) {
+                    Text(
+                        stringResource(R.string.deploy_settings_ingest_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                } else {
+                    ingestTokens.forEachIndexed { index, token ->
+                        if (index > 0) SettingsDivider()
+                        SettingsSwitchRow(
+                            title = token.label.ifBlank { stringResource(R.string.deploy_settings_token_no_label) },
+                            summary = stringResource(
+                                R.string.deploy_settings_ingest_created,
+                                formatTimestamp(token.createdAt) ?: token.createdAt,
+                            ),
+                            checked = token.enabled,
+                            onCheckedChange = { viewModel.setIngestTokenEnabled(token.id, it) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (createTokenOpen) {
+        AlertDialog(
+            onDismissRequest = { createTokenOpen = false },
+            title = { Text(stringResource(R.string.deploy_settings_ingest_create_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.deploy_settings_ingest_create_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
                         value = ingestLabel,
                         onValueChange = { ingestLabel = it },
                         label = { Text(stringResource(R.string.deploy_settings_ingest_label)) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
-                    Button(
-                        onClick = {
-                            viewModel.createIngestToken(ingestLabel)
-                            ingestLabel = ""
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                    ) { Text(stringResource(R.string.deploy_settings_ingest_create)) }
                 }
-            }
-
-            if (ingestTokens.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.deploy_settings_ingest_list_header),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
-                )
-            } else {
-                Text(
-                    stringResource(R.string.deploy_settings_ingest_empty),
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
-
-        items(ingestTokens, key = { it.id }) { token ->
-            IngestTokenRow(
-                token = token,
-                onToggleEnabled = { viewModel.setIngestTokenEnabled(token.id, !token.enabled) },
-                modifier = Modifier.animateItem(),
-            )
-        }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.createIngestToken(ingestLabel.trim())
+                        ingestLabel = ""
+                        createTokenOpen = false
+                    },
+                    enabled = ingestLabel.isNotBlank(),
+                ) { Text(stringResource(R.string.deploy_settings_ingest_create)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { createTokenOpen = false }) {
+                    Text(stringResource(R.string.deploy_edit_cancel))
+                }
+            },
+        )
     }
-}
 
-@Composable
-private fun IngestTokenRow(token: AdminIngestToken, onToggleEnabled: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                token.label.ifBlank { "—" },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedButton(onClick = onToggleEnabled) {
-                Text(
-                    stringResource(
-                        if (token.enabled) {
-                            R.string.deploy_settings_ingest_disable
-                        } else {
-                            R.string.deploy_settings_ingest_enable
-                        },
-                    ),
-                )
-            }
-        }
+    val rotateTarget = node
+    if (rotateConfirm && rotateTarget != null) {
+        AlertDialog(
+            onDismissRequest = { rotateConfirm = false },
+            title = { Text(stringResource(R.string.deploy_settings_rotate_confirm_title)) },
+            text = { Text(stringResource(R.string.deploy_settings_rotate_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    rotateConfirm = false
+                    viewModel.rotateNodeToken(rotateTarget.id)
+                }) {
+                    Text(stringResource(R.string.deploy_settings_rotate_token), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { rotateConfirm = false }) {
+                    Text(stringResource(R.string.deploy_edit_cancel))
+                }
+            },
+        )
     }
-}
-
-private val heartbeatFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
-
-private fun formatHeartbeat(raw: String?): String? {
-    if (raw == null) return null
-    return runCatching { OffsetDateTime.parse(raw).format(heartbeatFormatter) }.getOrDefault(raw)
 }
 
 @Composable

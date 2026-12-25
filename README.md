@@ -2,11 +2,13 @@
 
 **English** | [Русский](README.ru.md)
 
+For DION or Kontur.Talk, update the node and app together. Choose the transport when creating a key or a manual profile and paste a guest-enabled event or room link. Use a dedicated room. DION requires a WebRTC DataChannel. Chat carries signaling only. With dynamic transports enabled, the app installs the bundled signed DION module once. Disable it for native Go. Add a trusted update index and its public key for independent updates. Neither transport supports optional OpenFlux E2E.
+
 A fork of [p1neappleXpress/OpenFlux](https://github.com/p1neappleXpress/OpenFlux). A standalone
 Android client with multiple switchable profiles, built on top of the same Go core
 (`transport`, `tunnel`) as the desktop client/exit-node — via [`gomobile bind`](https://pkg.go.dev/golang.org/x/mobile/cmd/gomobile)
 instead of shelling out to the CLI binary. See [openflux-server](https://github.com/wlruscfd/openflux-server)'s
-`mobile/` (the gomobile entry point) and `gateway/` (turns the Android `VpnService` TUN file
+`bridge/` (the gomobile entry point) and `gateway/` (turns the Android `VpnService` TUN file
 descriptor into TCP connections dialed through the tunnel — the system-wide-capture counterpart to
 that repo's `socks5/` on desktop).
 
@@ -22,17 +24,12 @@ export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<version>"
 
 ## Build
 
-```bash
-# 1. In your openflux-server checkout: builds mobile/ into an .aar.
-#    If openflux-server and this repo are checked out side by side with
-#    these exact folder names, the default output path just works; pass
-#    this repo's app/libs directory explicitly otherwise:
-#      ./build_android_aar.sh /path/to/openflux-app/app/libs
-cd ../openflux-server && ./build_android_aar.sh
+From the Android repository root, set the path to the Go repository. In the shared workspace use `../server`. The script builds `bridge/` into `app/libs/openflux.aar`.
 
-# 2. From here (this repo's root): builds the APK
-cd ../openflux-app
-gradle assembleDebug        # or ./gradlew if its wrapper zip can be downloaded here
+```bash
+SERVER_DIR=../server
+LIBS_DIR="$PWD/app/libs"
+(cd "$SERVER_DIR" && bash build_android_aar.sh "$LIBS_DIR") && ./gradlew :app:assembleDebug
 ```
 
 The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk`.

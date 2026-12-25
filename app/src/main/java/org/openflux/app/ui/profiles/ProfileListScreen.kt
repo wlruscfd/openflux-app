@@ -41,13 +41,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.openflux.app.LocalOpenFluxApp
+import org.openflux.app.OpenFluxApplication
 import org.openflux.app.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import org.openflux.app.data.Profile
 import org.openflux.app.data.KeyResolver
 import org.openflux.app.data.ProfileDeepLink
 import org.openflux.app.data.parseTransportName
 import org.openflux.app.data.ProfileRepository
 import org.openflux.app.data.SettingsRepository
+import org.openflux.app.vpn.OpenFluxSocks5Service
+import org.openflux.app.vpn.OpenFluxVpnService
+import org.openflux.app.vpn.TunnelStatus
 
 internal data class ProfileListState(
     val profiles: List<Profile> = emptyList(),
@@ -71,6 +77,7 @@ class ProfileListViewModel(
     fun delete(id: String) {
         viewModelScope.launch {
             profileRepository.delete(id)
+            settingsRepository.clearPinnedQuickFields(id)
             if (state.value.activeProfileId == id) settingsRepository.setActiveProfileId(null)
         }
     }
@@ -124,23 +131,46 @@ fun ProfileListScreen(
     var shareMenuProfile by remember { mutableStateOf<Profile?>(null) }
     var qrProfile by remember { mutableStateOf<Profile?>(null) }
     val health by app.profileHealthStore.health.collectAsState()
+    val vpnStatus by OpenFluxVpnService.callback.status.collectAsState()
+    val socks5Status by OpenFluxSocks5Service.callback.status.collectAsState()
+    val tunnelActive = vpnStatus is TunnelStatus.Connected || vpnStatus is TunnelStatus.Connecting ||
+        socks5Status is TunnelStatus.Connected || socks5Status is TunnelStatus.Connecting
     var pinging by remember { mutableStateOf(false) }
     var pingProgress by remember { mutableStateOf("") }
+    var pingStates by remember { mutableStateOf<Map<String, PingBadge>>(emptyMap()) }
+    var banner by remember { mutableStateOf<String?>(null) }
 
     suspend fun pingAll(profiles: List<Profile>) {
         pinging = true
+        pingStates = emptyMap()
+        var failed = 0
         for ((i, p) in profiles.withIndex()) {
-            pingProgress = "${i + 1}/${profiles.size} — ${p.name}"
+            pingProgress = app.getString(R.string.profiles_ping_progress, i + 1, profiles.size, p.name)
+            pingStates = pingStates + (p.id to PingBadge(app.getString(R.string.profiles_ping_checking), busy = true))
             val result = org.openflux.app.data.ProfilePinger.ping(p, app)
             if (result.latencyMs != null) {
-                app.profileHealthStore.recordLatency(p.id, result.latencyMs)
-                app.profileHealthStore.recordSuccess(p.id)
+                app.profileHealthStore.recordPingSuccess(p.id, result.latencyMs)
+                pingStates = pingStates + (p.id to PingBadge(formatLatency(app, result.latencyMs)))
             } else {
-                app.profileHealthStore.recordFailure(p.id, result.error ?: "timeout")
+                failed++
+                val human = result.error ?: app.getString(R.string.error_human_timeout)
+                app.profileHealthStore.recordFailure(p.id, human)
+                pingStates = pingStates + (p.id to PingBadge(human, failed = true))
             }
         }
+        banner = if (failed > 0) app.getString(R.string.profiles_ping_failed_summary, failed, profiles.size) else null
         pinging = false
         pingProgress = ""
+    }
+
+    fun persistedPing(profileId: String): PingBadge? {
+        val h = health[profileId] ?: return null
+        return when {
+            h.lastFailureAt > h.lastSuccessAt && h.lastFailureReason.isNotBlank() ->
+                PingBadge(h.lastFailureReason, failed = true)
+            h.latencyMs > 0 -> PingBadge(formatLatency(app, h.latencyMs))
+            else -> null
+        }
     }
 
     Scaffold(
@@ -184,6 +214,32 @@ fun ProfileListScreen(
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
+                    banner?.let { message ->
+                        androidx.compose.material3.Card(
+                            colors = androidx.compose.material3.CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                androidx.compose.material3.IconButton(onClick = { banner = null }) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = null,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -192,12 +248,19 @@ fun ProfileListScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (pinging) pingProgress else stringResource(R.string.profiles_ping_hint),
+                            when {
+                                pinging -> pingProgress
+                                tunnelActive -> stringResource(R.string.ping_stop_vpn)
+                                else -> stringResource(R.string.profiles_ping_hint)
+                            },
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { scope.launch { pingAll(state.profiles) } }, enabled = !pinging) {
+                        TextButton(
+                            onClick = { scope.launch { pingAll(state.profiles) } },
+                            enabled = !pinging && !tunnelActive,
+                        ) {
                             Text(stringResource(R.string.profiles_ping_all))
                         }
                     }
@@ -207,7 +270,7 @@ fun ProfileListScreen(
                                 profile = profile,
                                 active = profile.id == state.activeProfileId,
                                 cookieRecord = cookieRecords[profile.id],
-                                latencyMs = health[profile.id]?.latencyMs ?: 0L,
+                                ping = pingStates[profile.id] ?: persistedPing(profile.id),
                                 onSelect = { viewModel.setActive(profile.id) },
                                 onEdit = { onEditProfile(profile.id) },
                                 onShare = { shareMenuProfile = profile },
@@ -245,3 +308,10 @@ fun ProfileListScreen(
         ShareProfileDialog(profile = profile, onDismiss = { qrProfile = null })
     }
 }
+
+private fun formatLatency(app: OpenFluxApplication, latencyMs: Long): String =
+    if (latencyMs < 1000) {
+        app.getString(R.string.ping_unit_ms, latencyMs)
+    } else {
+        app.getString(R.string.ping_unit_s, latencyMs / 1000.0)
+    }

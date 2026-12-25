@@ -54,7 +54,6 @@ data class TunnelLogEntry(
     val detail: String = "",
 )
 
-/** One line of the engine's internal debug log - only sent when verbose logging is on. */
 data class RawLogEntry(val id: Long, val timestampMillis: Long, val line: String)
 
 private const val MAX_LOG_ENTRIES = 500

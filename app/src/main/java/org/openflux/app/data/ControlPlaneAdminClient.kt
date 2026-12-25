@@ -120,13 +120,18 @@ class ControlPlaneAdminClient(baseUrl: String, private val adminToken: String) {
             .put("owner_ref", ownerRef)
         if (trafficLimitBytes != null) body.put("traffic_limit_bytes", trafficLimitBytes)
         val resp = requestObject("POST", "/v1/admin/keys", body)!!
-        return KeyToken(resp.getString("token"), resp.optString("deep_link").ifBlank { null })
+        return issuedKey(resp)
     }
 
     // Only way to get a usable token again, since the original is stored hashed and never returned after creation.
     fun rotateKeyToken(id: String): KeyToken {
         val resp = requestObject("POST", "/v1/admin/keys/$id/rotate-token")!!
-        return KeyToken(resp.getString("token"), resp.optString("deep_link").ifBlank { null })
+        return issuedKey(resp)
+    }
+
+    private fun issuedKey(resp: JSONObject): KeyToken {
+        val link = (resp.opt("deep_link") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        return KeyToken(resp.getString("token"), link)
     }
 
     fun setKeyEnabled(id: String, enabled: Boolean) {
