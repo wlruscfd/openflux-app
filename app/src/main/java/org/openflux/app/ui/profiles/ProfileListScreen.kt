@@ -51,9 +51,7 @@ import org.openflux.app.data.ProfileDeepLink
 import org.openflux.app.data.parseTransportName
 import org.openflux.app.data.ProfileRepository
 import org.openflux.app.data.SettingsRepository
-import org.openflux.app.vpn.OpenFluxSocks5Service
-import org.openflux.app.vpn.OpenFluxVpnService
-import org.openflux.app.vpn.TunnelStatus
+import org.openflux.app.vpn.ConnectionHub
 
 internal data class ProfileListState(
     val profiles: List<Profile> = emptyList(),
@@ -131,10 +129,8 @@ fun ProfileListScreen(
     var shareMenuProfile by remember { mutableStateOf<Profile?>(null) }
     var qrProfile by remember { mutableStateOf<Profile?>(null) }
     val health by app.profileHealthStore.health.collectAsState()
-    val vpnStatus by OpenFluxVpnService.callback.status.collectAsState()
-    val socks5Status by OpenFluxSocks5Service.callback.status.collectAsState()
-    val tunnelActive = vpnStatus is TunnelStatus.Connected || vpnStatus is TunnelStatus.Connecting ||
-        socks5Status is TunnelStatus.Connected || socks5Status is TunnelStatus.Connecting
+    val connection by ConnectionHub.state.collectAsState()
+    val tunnelActive = connection.isActive
     var pinging by remember { mutableStateOf(false) }
     var pingProgress by remember { mutableStateOf("") }
     var pingStates by remember { mutableStateOf<Map<String, PingBadge>>(emptyMap()) }

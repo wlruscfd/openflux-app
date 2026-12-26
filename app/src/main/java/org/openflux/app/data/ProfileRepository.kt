@@ -84,6 +84,7 @@ fun Profile.toStartTunnelConfigJson(
     siteSplitMode: SplitTunnelMode = SplitTunnelMode.OFF,
     siteSplitSites: Set<String> = emptySet(),
     scriptsDir: String? = null,
+    dnsListen: String? = null,
 ): String = JSONObject().apply {
     put("mode", "manual")
     put("transport", if (manualTransport == ManualTransport.DYNAMIC) scriptId else transportName(manualTransport))
@@ -107,6 +108,9 @@ fun Profile.toStartTunnelConfigJson(
     }
     put("mtu", mtu)
     put("dns_upstream", dnsUpstream)
+    if (dnsListen != null) {
+        put("dns_listen", dnsListen)
+    }
     if (manualTransport == ManualTransport.OK) {
         put("ok_streams", okStreams())
         if (guestTokens.isNotBlank()) {

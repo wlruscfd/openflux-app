@@ -57,8 +57,8 @@ import org.openflux.app.ui.settings.SettingsScreen
 import org.openflux.app.ui.settings.SiteSplitTunnelScreen
 import org.openflux.app.ui.settings.SplitTunnelScreen
 import org.openflux.app.ui.settings.TransportsScreen
-import org.openflux.app.vpn.OpenFluxSocks5Service
-import org.openflux.app.vpn.OpenFluxVpnService
+import org.openflux.app.vpn.ConnectionCommands
+import org.openflux.app.vpn.StopReason
 
 private sealed class Destination(val route: String, val labelRes: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     data object Home : Destination("home", R.string.nav_home, Icons.Filled.Home)
@@ -238,27 +238,10 @@ fun OpenFluxNavHost(
                     profileId = rawId?.takeIf { !isNew },
                     importedProfile = if (isNew) importedProfile else null,
                 onStartTunnelForCookies = { profileId ->
-                    android.util.Log.i("OpenFluxCookie", "stopping vpn then starting socks5 for $profileId")
-                    cookieContext.startService(
-                        Intent(cookieContext, OpenFluxVpnService::class.java).apply {
-                            action = OpenFluxVpnService.ACTION_DISCONNECT
-                        },
-                    )
-                    ContextCompat.startForegroundService(
-                        cookieContext,
-                        Intent(cookieContext, OpenFluxSocks5Service::class.java).apply {
-                            action = OpenFluxSocks5Service.ACTION_START
-                            putExtra(OpenFluxSocks5Service.EXTRA_PROFILE_ID, profileId)
-                        },
-                    )
-                    android.util.Log.i("OpenFluxCookie", "socks5 start intent sent")
+                    ConnectionCommands.startSocks5(cookieContext, profileId)
                 },
                 onStopTunnelAfterCookies = {
-                    cookieContext.startService(
-                        Intent(cookieContext, OpenFluxSocks5Service::class.java).apply {
-                            action = OpenFluxSocks5Service.ACTION_STOP
-                        },
-                    )
+                    ConnectionCommands.stop(cookieContext, StopReason.User)
                 },
                     onDone = { navController.popBackStack() },
                 )

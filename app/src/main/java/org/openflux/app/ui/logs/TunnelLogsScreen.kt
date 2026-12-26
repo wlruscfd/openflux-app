@@ -52,7 +52,7 @@ import java.util.Date
 import java.util.Locale
 import org.openflux.app.R
 import org.openflux.app.data.HumanErrors
-import org.openflux.app.vpn.OpenFluxVpnService
+import org.openflux.app.vpn.ConnectionHub
 import org.openflux.app.vpn.RawLogEntry
 import org.openflux.app.vpn.TunnelLogEntry
 import org.openflux.app.vpn.TunnelLogKind
@@ -60,8 +60,8 @@ import org.openflux.app.vpn.TunnelLogKind
 // Newest entry first, since this is meant for "what's happening right now", not a scroll-to-the-bottom transcript.
 @Composable
 fun TunnelLogsScreen() {
-    val entries by OpenFluxVpnService.callback.log.collectAsState()
-    val rawEntries by OpenFluxVpnService.callback.rawLog.collectAsState()
+    val entries by ConnectionHub.logs.log.collectAsState()
+    val rawEntries by ConnectionHub.logs.rawLog.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
 
     val clipboard = LocalClipboardManager.current
@@ -97,7 +97,7 @@ fun TunnelLogsScreen() {
                 IconButton(onClick = { shareLogs() }) {
                     Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.logs_share))
                 }
-                IconButton(onClick = { OpenFluxVpnService.callback.clearLog() }) {
+                IconButton(onClick = { ConnectionHub.logs.clear() }) {
                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.logs_clear))
                 }
             }

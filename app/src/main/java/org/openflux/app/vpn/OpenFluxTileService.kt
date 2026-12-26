@@ -7,29 +7,28 @@ import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openflux.app.MainActivity
 import org.openflux.app.OpenFluxApplication
 import org.openflux.app.R
+import org.openflux.app.data.ConnectionMode
 
-// Connecting for the first time hands off to MainActivity, since Android only shows the VPN consent dialog from an Activity.
 class OpenFluxTileService : TileService() {
 
-    private val scope = CoroutineScope(Dispatchers.IO + Job())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var listenJob: Job? = null
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTile(OpenFluxVpnService.callback.status.value)
-        // Keeps the tile in sync with a connect/disconnect triggered elsewhere while the panel is open.
+        updateTile(ConnectionHub.state.value)
         listenJob = scope.launch {
-            OpenFluxVpnService.callback.status.collect { updateTile(it) }
+            ConnectionHub.state.collect { updateTile(it) }
         }
     }
 
@@ -46,34 +45,34 @@ class OpenFluxTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-
-        val status = OpenFluxVpnService.callback.status.value
-        if (status is TunnelStatus.Connected || status is TunnelStatus.Connecting) {
-            startService(Intent(this, OpenFluxVpnService::class.java).setAction(OpenFluxVpnService.ACTION_DISCONNECT))
+        val snapshot = ConnectionHub.state.value
+        if (snapshot.isStoppable) {
+            ConnectionCommands.stop(this, StopReason.User)
             return
         }
+        if (snapshot.phase == ConnectionPhase.Stopping) return
 
         scope.launch {
             val app = application as OpenFluxApplication
             val profileId = app.settingsRepository.activeProfileId.first()
             if (profileId == null) {
-                // Nothing to connect to - open the app so the user can pick a profile.
                 openApp(profileIdToConnect = null)
                 return@launch
             }
-            if (VpnService.prepare(this@OpenFluxTileService) == null) {
-                val intent = Intent(this@OpenFluxTileService, OpenFluxVpnService::class.java).apply {
-                    action = OpenFluxVpnService.ACTION_CONNECT
-                    putExtra(OpenFluxVpnService.EXTRA_PROFILE_ID, profileId)
+            val mode = app.settingsRepository.connectionMode.first()
+            when (mode) {
+                ConnectionMode.SOCKS5 -> ConnectionCommands.startSocks5(this@OpenFluxTileService, profileId, AttemptOrigin.Tile)
+                ConnectionMode.VPN -> {
+                    if (VpnService.prepare(this@OpenFluxTileService) == null) {
+                        ConnectionCommands.startVpnNow(this@OpenFluxTileService, profileId, AttemptOrigin.Tile)
+                    } else {
+                        openApp(profileIdToConnect = profileId)
+                    }
                 }
-                ContextCompat.startForegroundService(this@OpenFluxTileService, intent)
-            } else {
-                openApp(profileIdToConnect = profileId)
             }
         }
     }
 
-    // @Suppress("DEPRECATION") on the call site silences the compiler warning but not this Lint check.
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp(profileIdToConnect: String?) {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -94,16 +93,27 @@ class OpenFluxTileService : TileService() {
         }
     }
 
-    private fun updateTile(status: TunnelStatus) {
+    private fun updateTile(snapshot: ConnectionSnapshot) {
         val tile = qsTile ?: return
-        val active = status is TunnelStatus.Connected || status is TunnelStatus.Connecting
+        val active = when (snapshot.phase) {
+            ConnectionPhase.Connecting,
+            ConnectionPhase.Establishing,
+            ConnectionPhase.Connected,
+            ConnectionPhase.Recovering,
+            ConnectionPhase.Stopping,
+            -> true
+            else -> false
+        }
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.app_name)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = getString(
-                when (status) {
-                    is TunnelStatus.Connected -> R.string.tile_subtitle_connected
-                    is TunnelStatus.Connecting -> R.string.tile_subtitle_connecting
+                when (snapshot.phase) {
+                    ConnectionPhase.Connected -> R.string.tile_subtitle_connected
+                    ConnectionPhase.Connecting, ConnectionPhase.Establishing -> R.string.tile_subtitle_connecting
+                    ConnectionPhase.Recovering -> R.string.tile_subtitle_recovering
+                    ConnectionPhase.Stopping -> R.string.tile_subtitle_stopping
+                    ConnectionPhase.PermissionRequired -> R.string.tile_subtitle_permission
                     else -> R.string.tile_subtitle_disconnected
                 },
             )

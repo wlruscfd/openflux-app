@@ -12,15 +12,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import org.openflux.app.ui.OpenFluxNavHost
 import org.openflux.app.ui.theme.OpenFluxTheme
-import org.openflux.app.vpn.OpenFluxSocks5Service
+import org.openflux.app.vpn.AttemptToken
+import org.openflux.app.vpn.ConnectionCommands
+import org.openflux.app.vpn.ConnectionHub
+import org.openflux.app.vpn.ConnectionPhase
 import org.openflux.app.vpn.OpenFluxVpnService
+import org.openflux.app.vpn.SessionMode
+import org.openflux.app.vpn.StopReason
 
 class MainActivity : ComponentActivity() {
 
-    private var pendingProfileId: String? = null
+    private var pendingVpnToken: AttemptToken? = null
 
     // MainActivity is launchMode="singleTask", so onNewIntent handles the deep link, not a fresh onCreate.
     private var deepLinkUri by mutableStateOf<Uri?>(null)
@@ -28,11 +32,22 @@ class MainActivity : ComponentActivity() {
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        val profileId = pendingProfileId
-        pendingProfileId = null
-        if (result.resultCode == RESULT_OK && profileId != null) {
-            startVpnService(profileId)
+        val token = pendingVpnToken ?: currentPermissionToken()
+        pendingVpnToken = null
+        if (token == null) return@registerForActivityResult
+        if (result.resultCode == RESULT_OK) {
+            ConnectionCommands.grantVpnPermission(this, token)
+        } else {
+            ConnectionCommands.denyVpnPermission(this, token, getString(R.string.connection_error_permission_denied))
         }
+    }
+
+    private fun currentPermissionToken(): AttemptToken? {
+        val snapshot = ConnectionHub.state.value
+        if (snapshot.phase != ConnectionPhase.PermissionRequired) return null
+        val profileId = snapshot.profileId ?: return null
+        if (snapshot.mode != SessionMode.VPN || snapshot.attemptId == 0L) return null
+        return AttemptToken(snapshot.attemptId, SessionMode.VPN, profileId)
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -79,48 +94,35 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestConnect(profileId: String) {
-        stopSocks5Service()
+        val live = ConnectionHub.state.value
+        if (live.phase == ConnectionPhase.Stopping) return
+        if (live.isStoppable) {
+            disconnect()
+            return
+        }
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
-            pendingProfileId = profileId
+            pendingVpnToken = ConnectionCommands.beginVpnPermission(this, profileId)
             vpnPermissionLauncher.launch(prepareIntent)
         } else {
-            startVpnService(profileId)
+            pendingVpnToken = null
+            ConnectionCommands.startVpnNow(this, profileId)
         }
-    }
-
-    private fun startVpnService(profileId: String) {
-        val intent = Intent(this, OpenFluxVpnService::class.java).apply {
-            action = OpenFluxVpnService.ACTION_CONNECT
-            putExtra(OpenFluxVpnService.EXTRA_PROFILE_ID, profileId)
-        }
-        ContextCompat.startForegroundService(this, intent)
     }
 
     private fun disconnect() {
-        val intent = Intent(this, OpenFluxVpnService::class.java).apply {
-            action = OpenFluxVpnService.ACTION_DISCONNECT
-        }
-        startService(intent)
+        pendingVpnToken = null
+        ConnectionCommands.stop(this, StopReason.User)
     }
 
-    // No VpnService.prepare() dance needed: OpenFluxSocks5Service never touches VpnService.
     private fun startSocks5Service(profileId: String) {
-        // Both modes are mutually exclusive in the Go layer, so switching has to tear the
-        // other one down first - leaving it to a disabled button is what used to wedge the UI.
-        disconnect()
-        val intent = Intent(this, OpenFluxSocks5Service::class.java).apply {
-            action = OpenFluxSocks5Service.ACTION_START
-            putExtra(OpenFluxSocks5Service.EXTRA_PROFILE_ID, profileId)
-        }
-        ContextCompat.startForegroundService(this, intent)
+        pendingVpnToken = null
+        ConnectionCommands.startSocks5(this, profileId)
     }
 
     private fun stopSocks5Service() {
-        val intent = Intent(this, OpenFluxSocks5Service::class.java).apply {
-            action = OpenFluxSocks5Service.ACTION_STOP
-        }
-        startService(intent)
+        pendingVpnToken = null
+        ConnectionCommands.stop(this, StopReason.User)
     }
 
     companion object {

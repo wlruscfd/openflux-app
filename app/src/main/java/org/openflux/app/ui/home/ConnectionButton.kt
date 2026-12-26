@@ -54,11 +54,20 @@ enum class ConnectionButtonState(
     /** Not connected - a plain circle, resting. */
     Idle(phase = 0f, emphasis = 0f),
 
+    /** Waiting for the owner to allow the system VPN permission dialog. */
+    PermissionRequired(phase = 1f, emphasis = 0.52f),
+
     /** Dialing the transport - the 5-lobe shape, small. */
     Connecting(phase = 1f, emphasis = 0.52f),
 
-    /** VPN interface is up but the covert channel hasn't finished - 6-lobe. */
+    /** Interface or listener is up but the covert channel hasn't finished - 6-lobe. */
     Establishing(phase = 3f, emphasis = 0.96f),
+
+    /** Re-establishing the transport on the same attempt after a network change. */
+    Recovering(phase = 1f, emphasis = 0.72f),
+
+    /** Releasing the active attempt and its native resources. */
+    Stopping(phase = 0f, emphasis = 0f),
 
     /** Actually relaying traffic - the full 8-lobe shape, largest. */
     Connected(phase = 2f, emphasis = 1.16f),

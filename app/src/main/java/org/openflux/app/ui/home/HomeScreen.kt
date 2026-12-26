@@ -79,9 +79,10 @@ import org.openflux.app.data.ProfileBalancer
 import org.openflux.app.data.ProfileRepository
 import org.openflux.app.data.SettingsRepository
 import org.openflux.app.data.transportLabel
-import org.openflux.app.vpn.OpenFluxSocks5Service
-import org.openflux.app.vpn.OpenFluxVpnService
-import org.openflux.app.vpn.TunnelStatus
+import org.openflux.app.vpn.ConnectionHub
+import org.openflux.app.vpn.ConnectionPhase
+import org.openflux.app.vpn.ConnectionSnapshot
+import org.openflux.app.vpn.SessionMode
 
 private data class PinnedQuickFields(val loaded: Boolean, val keys: Set<String>?)
 
@@ -136,62 +137,34 @@ fun HomeScreen(
     val connectionMode by app.settingsRepository.connectionMode.collectAsState(initial = ConnectionMode.VPN)
     val health by app.profileHealthStore.health.collectAsState()
     val lastConnectedProfileId by app.settingsRepository.lastConnectedProfileId.collectAsState(initial = null)
-    val status by OpenFluxVpnService.callback.status.collectAsState()
-    val channelReady by OpenFluxVpnService.callback.channelReady.collectAsState()
-    val stats by OpenFluxVpnService.callback.stats.collectAsState()
-    val lastRetryDetail by OpenFluxVpnService.callback.lastRetryDetail.collectAsState()
-
-    // With the balancer selected, connecting goes to whichever profile has been behaving, not a
-    // fixed pick. A manual pick still wins - the balancer only chooses when the tunnel is down, so
-    // it never overrides an active connection.
-    val connectTarget = remember(isBalancerSelected, health, homeState.profiles, homeState.activeProfileId, status) {
-        if (isBalancerSelected && status !is TunnelStatus.Connected && status !is TunnelStatus.Connecting) {
+    val connection by ConnectionHub.state.collectAsState()
+    val runningProfileId = connection.profileId ?: lastConnectedProfileId
+    val runningProfile = remember(runningProfileId, homeState.profiles) {
+        homeState.profiles.find { it.id == runningProfileId }
+    }
+    val connectTarget = remember(isBalancerSelected, health, homeState.profiles, homeState.activeProfileId, connection.phase) {
+        if (isBalancerSelected && !connection.isActive) {
             ProfileBalancer.pick(homeState.profiles, health, app.profileHealthStore::isInCooldown)
         } else {
             activeProfile
         }
     }
-    // What the balancer is actually running right now, as opposed to what it would pick if asked
-    // again this instant - health can shift mid-connection without that meaning a different
-    // profile is suddenly the one carrying traffic.
-    val balancerRunningProfile = remember(isBalancerSelected, lastConnectedProfileId, homeState.profiles) {
-        if (isBalancerSelected) homeState.profiles.find { it.id == lastConnectedProfileId } else null
+    val balancerRunningProfile = remember(isBalancerSelected, runningProfile) {
+        if (isBalancerSelected) runningProfile else null
     }
-    val connectivityOk by OpenFluxVpnService.callback.connectivityOk.collectAsState()
-    val socks5Status by OpenFluxSocks5Service.callback.status.collectAsState()
-    val socks5ChannelReady by OpenFluxSocks5Service.callback.channelReady.collectAsState()
-    val socks5Stats by OpenFluxSocks5Service.callback.stats.collectAsState()
-    val socks5RetryDetail by OpenFluxSocks5Service.callback.lastRetryDetail.collectAsState()
-    val socks5ConnectivityOk by OpenFluxSocks5Service.callback.connectivityOk.collectAsState()
-
-    // The two modes are separate services with separate lifetimes, so the button has to answer
-    // for whichever one is actually running. Reading only the VPN service left a SOCKS5 tunnel
-    // un-stoppable from the button: the tap asked a service that was not running to disconnect.
-    val vpnActive = status is TunnelStatus.Connected || status is TunnelStatus.Connecting
-    val socks5Active = socks5Status is TunnelStatus.Connected || socks5Status is TunnelStatus.Connecting
-    val anyActive = vpnActive || socks5Active
-    val channelUp = (status is TunnelStatus.Connected && channelReady) ||
-        (socks5Status is TunnelStatus.Connected && socks5ChannelReady)
-    val activeStatus = if (socks5Active) socks5Status else status
-    val activeChannelReady = if (socks5Active) socks5ChannelReady else channelReady
-    val buttonState = when {
-        channelUp -> ConnectionButtonState.Connected
-        // The interface/proxy is up but the covert channel hasn't finished its own handshake yet -
-        // a visually distinct state from "just started dialing", not just a slower Connecting.
-        activeStatus is TunnelStatus.Connected && !activeChannelReady -> ConnectionButtonState.Establishing
-        anyActive -> ConnectionButtonState.Connecting
-        else -> ConnectionButtonState.Idle
+    val anyActive = connection.isActive && connection.phase != ConnectionPhase.Stopping
+    val buttonState = when (connection.phase) {
+        ConnectionPhase.Idle, ConnectionPhase.Error -> ConnectionButtonState.Idle
+        ConnectionPhase.PermissionRequired -> ConnectionButtonState.PermissionRequired
+        ConnectionPhase.Connecting -> ConnectionButtonState.Connecting
+        ConnectionPhase.Establishing -> ConnectionButtonState.Establishing
+        ConnectionPhase.Recovering -> ConnectionButtonState.Recovering
+        ConnectionPhase.Stopping -> ConnectionButtonState.Stopping
+        ConnectionPhase.Connected -> ConnectionButtonState.Connected
     }
-
     val socks5Port by app.settingsRepository.socks5Port.collectAsState(initial = 1080)
-
-    // Only one of these is ever non-null at a time in practice - VPN and SOCKS5 modes are mutually exclusive - but reading both keeps this screen agnostic to which one is active.
-    val vpnCaptchaUrl by OpenFluxVpnService.callback.captchaDocUrl.collectAsState()
-    val socks5CaptchaUrl by OpenFluxSocks5Service.callback.captchaDocUrl.collectAsState()
-    val captchaUrl = vpnCaptchaUrl ?: socks5CaptchaUrl
-    val vpnCaptchaPending by OpenFluxVpnService.callback.captchaPending.collectAsState()
-    val socks5CaptchaPending by OpenFluxSocks5Service.callback.captchaPending.collectAsState()
-    val captchaPending = vpnCaptchaPending || socks5CaptchaPending
+    val captchaUrl = connection.captchaDocUrl
+    val captchaPending = connection.captchaPending
     val captchaDialogShowing = captchaUrl != null
 
     Column(
@@ -208,21 +181,19 @@ fun HomeScreen(
             Spacer(Modifier.height(32.dp))
             ConnectionButton(
                 state = buttonState,
-                label = statusLabel(
-                    if (socks5Active) socks5Status else status,
-                    if (socks5Active) socks5ChannelReady else channelReady,
-                    if (socks5Active) socks5RetryDetail else lastRetryDetail,
-                    captchaPending,
-                    captchaDialogShowing,
-                    if (socks5Active) socks5ConnectivityOk else connectivityOk,
-                ),
-                // Starting one mode now stops the other, so neither button has to be disabled
-                // for the other - that coupling is what used to leave both unusable.
-                enabled = buttonState != ConnectionButtonState.Idle || connectTarget != null,
+                label = statusLabel(connection),
+                enabled = when (connection.phase) {
+                    ConnectionPhase.Stopping -> false
+                    ConnectionPhase.Idle, ConnectionPhase.Error -> connectTarget != null
+                    else -> true
+                },
                 onClick = {
+                    val live = ConnectionHub.state.value
                     when {
-                        socks5Active -> onSocks5StopRequested()
-                        vpnActive -> onDisconnectRequested()
+                        live.phase == ConnectionPhase.Stopping -> Unit
+                        live.isStoppable -> {
+                            if (live.mode == SessionMode.SOCKS5) onSocks5StopRequested() else onDisconnectRequested()
+                        }
                         connectionMode == ConnectionMode.SOCKS5 -> connectTarget?.let { onSocks5Requested(it.id) }
                         else -> connectTarget?.let { onConnectRequested(it.id) }
                     }
@@ -231,10 +202,7 @@ fun HomeScreen(
 
             if (captchaPending && !captchaDialogShowing) {
                 TextButton(
-                    onClick = {
-                        OpenFluxVpnService.callback.reopenCaptchaPrompt()
-                        OpenFluxSocks5Service.callback.reopenCaptchaPrompt()
-                    },
+                    onClick = { ConnectionHub.machine.reopenCaptchaPrompt() },
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
                     Text(stringResource(R.string.home_solve_check))
@@ -246,12 +214,11 @@ fun HomeScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 if (anyActive) {
-                    val live = if (socks5Active) socks5Stats else stats
-                    TrafficLine(sent = live.bytesSent, received = live.bytesReceived)
+                    TrafficLine(sent = connection.stats.bytesSent, received = connection.stats.bytesReceived)
                 }
             }
 
-            if (connectionMode == ConnectionMode.SOCKS5 && socks5Active) {
+            if (connection.mode == SessionMode.SOCKS5 && anyActive) {
                 Socks5Hint(port = socks5Port)
             }
 
@@ -301,13 +268,14 @@ fun HomeScreen(
             ) {
                 Text(
                     text = when {
-                        isBalancerSelected && anyActive && balancerRunningProfile != null ->
+                        isBalancerSelected && connection.isActive && balancerRunningProfile != null ->
                             stringResource(R.string.balancer_profile_name) + " · " +
                                 stringResource(R.string.balancer_connecting_via, balancerRunningProfile.name)
-                        isBalancerSelected && anyActive ->
+                        isBalancerSelected && connection.isActive ->
                             stringResource(R.string.balancer_profile_name) + " · " +
                                 stringResource(R.string.balancer_no_target)
                         isBalancerSelected -> stringResource(R.string.balancer_profile_name)
+                        connection.isActive && runningProfile != null -> runningProfile.name
                         activeProfile != null -> activeProfile.name
                         homeState.profiles.isEmpty() -> stringResource(R.string.profiles_add)
                         else -> stringResource(R.string.home_profile_selector_select)
@@ -330,8 +298,16 @@ fun HomeScreen(
                     profiles = homeState.profiles,
                     activeProfileId = homeState.activeProfileId,
                     showBalancer = homeState.profiles.size > 1,
-                    // Commits the selection only; the sheet dismisses itself once its checkmark animation finishes.
-                    onSelect = { viewModel.setActive(it) },
+                    onSelect = { id ->
+                        val live = ConnectionHub.state.value
+                        val shouldStop = live.isStoppable &&
+                            live.profileId != null &&
+                            live.profileId != id
+                        viewModel.setActive(id)
+                        if (shouldStop) {
+                            if (live.mode == SessionMode.SOCKS5) onSocks5StopRequested() else onDisconnectRequested()
+                        }
+                    },
                     onDismiss = { sheetOpen = false },
                 )
             }
@@ -340,15 +316,11 @@ fun HomeScreen(
         if (captchaUrl != null) {
 CaptchaWebViewDialog(
             docUrl = captchaUrl,
-            proxyHostPort = if (socks5Active) "127.0.0.1:$socks5Port" else null,
-                onDismiss = {
-                    OpenFluxVpnService.callback.dismissCaptchaPrompt()
-                    OpenFluxSocks5Service.callback.dismissCaptchaPrompt()
-                },
+            proxyHostPort = if (connection.mode == SessionMode.SOCKS5) "127.0.0.1:$socks5Port" else null,
+                onDismiss = { ConnectionHub.machine.dismissCaptchaPrompt() },
                 onSolved = { cookies, _ ->
                     if (runCatching { Mobile.provideCaptchaCookies(cookies) }.isSuccess) {
-                        OpenFluxVpnService.callback.captchaSolved()
-                        OpenFluxSocks5Service.callback.captchaSolved()
+                        ConnectionHub.machine.captchaSolved()
                     }
                 },
             )
@@ -515,31 +487,29 @@ private fun ProfilePickerSheet(
     }
 }
 
-// TunnelStatus.Connected only means the VPN interface is up, not that the covert channel has
-// finished connecting, so the label has to distinguish the two or it claims a tunnel that
-// carries nothing.
 @Composable
-private fun statusLabel(
-    status: TunnelStatus,
-    channelReady: Boolean,
-    lastRetryDetail: String?,
-    captchaPending: Boolean,
-    captchaDialogShowing: Boolean,
-    connectivityOk: Boolean? = null,
-): String = when {
-    status is TunnelStatus.Stopped -> stringResource(R.string.home_status_stopped)
-    // A doc_url created in Yandex's newer editor fails every retry with the same "balancer_url missing".
-    (status is TunnelStatus.Connecting || (status is TunnelStatus.Connected && !channelReady)) &&
-        lastRetryDetail?.contains("balancer_url", ignoreCase = true) == true ->
-        stringResource(R.string.home_status_wrong_editor_type)
-    status is TunnelStatus.Error -> stringResource(R.string.home_status_error, (status as TunnelStatus.Error).message)
-    captchaPending && !captchaDialogShowing -> stringResource(R.string.home_status_captcha_pending)
-    captchaPending -> stringResource(R.string.home_status_captcha_open)
-    status is TunnelStatus.Connecting -> stringResource(R.string.home_status_connecting)
-    status is TunnelStatus.Connected && !channelReady -> stringResource(R.string.home_status_connecting_channel)
-    status is TunnelStatus.Connected && connectivityOk == false -> stringResource(R.string.home_status_one_way)
-    status is TunnelStatus.Connected -> stringResource(R.string.home_status_connected)
-    else -> ""
+private fun statusLabel(connection: ConnectionSnapshot): String {
+    val captchaDialogShowing = connection.captchaDocUrl != null
+    return when {
+        connection.phase == ConnectionPhase.Idle -> stringResource(R.string.home_status_stopped)
+        (connection.phase == ConnectionPhase.Connecting || connection.phase == ConnectionPhase.Establishing) &&
+            connection.lastRetryDetail?.contains("balancer_url", ignoreCase = true) == true ->
+            stringResource(R.string.home_status_wrong_editor_type)
+        connection.phase == ConnectionPhase.Error ->
+            stringResource(R.string.home_status_error, connection.error.orEmpty())
+        connection.phase == ConnectionPhase.PermissionRequired ->
+            stringResource(R.string.home_status_permission_required)
+        connection.phase == ConnectionPhase.Stopping -> stringResource(R.string.home_status_stopping)
+        connection.captchaPending && !captchaDialogShowing -> stringResource(R.string.home_status_captcha_pending)
+        connection.captchaPending -> stringResource(R.string.home_status_captcha_open)
+        connection.phase == ConnectionPhase.Connecting -> stringResource(R.string.home_status_connecting)
+        connection.phase == ConnectionPhase.Establishing -> stringResource(R.string.home_status_connecting_channel)
+        connection.phase == ConnectionPhase.Recovering -> stringResource(R.string.home_status_recovering)
+        connection.phase == ConnectionPhase.Connected && connection.connectivityOk == false ->
+            stringResource(R.string.home_status_one_way)
+        connection.phase == ConnectionPhase.Connected -> stringResource(R.string.home_status_connected)
+        else -> ""
+    }
 }
 
 private fun formatBytes(bytes: Long): String {

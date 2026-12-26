@@ -4,9 +4,7 @@ import android.util.Log
 import mobile.Callback
 import org.openflux.app.OpenFluxApplication
 import org.openflux.app.R
-import org.openflux.app.vpn.OpenFluxSocks5Service
-import org.openflux.app.vpn.OpenFluxVpnService
-import org.openflux.app.vpn.TunnelStatus
+import org.openflux.app.vpn.ConnectionHub
 import mobile.Mobile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -37,11 +35,7 @@ object ProfilePinger {
 
     suspend fun ping(profile: Profile, app: OpenFluxApplication): PingResult = mutex.withLock {
         withContext(Dispatchers.IO) {
-            val vpn = OpenFluxVpnService.callback.status.value
-            val socks5 = OpenFluxSocks5Service.callback.status.value
-            val vpnActive = vpn is TunnelStatus.Connected || vpn is TunnelStatus.Connecting
-            val socks5Active = socks5 is TunnelStatus.Connected || socks5 is TunnelStatus.Connecting
-            if (vpnActive || socks5Active) {
+            if (ConnectionHub.state.value.isActive) {
                 return@withContext PingResult(null, app.getString(R.string.ping_stop_vpn))
             }
 

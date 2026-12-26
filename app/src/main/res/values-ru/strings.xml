@@ -616,4 +616,18 @@
     <string name="profile_edit_transport_ktalk">Контур.Толк</string>
     <string name="deploy_keys_doc_url_dion">Ссылка на событие DION</string>
     <string name="deploy_keys_doc_url_ktalk">Ссылка на комнату Контур.Толка</string>
+    <string name="home_status_permission_required">Разрешите подключение VPN</string>
+    <string name="home_status_recovering">Восстановление соединения…</string>
+    <string name="home_status_stopping">Остановка…</string>
+    <string name="connection_error_permission_revoked">Разрешение VPN отозвано</string>
+    <string name="connection_error_permission_denied">Разрешение VPN не выдано</string>
+    <string name="vpn_notification_establishing">Открываем канал…</string>
+    <string name="vpn_notification_recovering">Восстановление соединения…</string>
+    <string name="vpn_notification_stopping">Остановка…</string>
+    <string name="socks5_notification_establishing">Слушает на %1$s, открываем канал…</string>
+    <string name="socks5_notification_recovering">Восстановление на %1$s…</string>
+    <string name="socks5_notification_stopping">Остановка…</string>
+    <string name="tile_subtitle_recovering">Восстановление…</string>
+    <string name="tile_subtitle_stopping">Остановка…</string>
+    <string name="tile_subtitle_permission">Разрешите VPN</string>
 </resources>

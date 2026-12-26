@@ -4,21 +4,13 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/**
- * Watches a transport's own byte counters for a one-way tunnel: data keeps going out but nothing
- * ever comes back. An explicit HTTP probe would need to dodge this app's own split-tunnel
- * exclusion (it normally keeps its own traffic out of the VPN it builds), so this reads the
- * counters the Go layer already keeps for every real packet instead - no extra network path to
- * get wrong, and it reflects actual app traffic rather than a synthetic request.
- */
 class TunnelHealthChecker(
     private val scope: CoroutineScope,
-    private val channelReady: StateFlow<Boolean>,
-    private val stats: StateFlow<TrafficStats>,
+    private val machine: ConnectionStateMachine,
+    private val token: AttemptToken,
     private val onResult: (Boolean?) -> Unit,
     private val tag: String = "tunnel",
 ) {
@@ -27,22 +19,28 @@ class TunnelHealthChecker(
     fun start() {
         stop()
         job = scope.launch {
-            var baselineSent = stats.value.bytesSent
-            var baselineReceived = stats.value.bytesReceived
+            var baselineSent = 0L
+            var baselineReceived = 0L
             var oneWaySince: Long? = null
 
             while (isActive) {
                 delay(CHECK_INTERVAL_MS)
 
-                if (!channelReady.value) {
-                    baselineSent = stats.value.bytesSent
-                    baselineReceived = stats.value.bytesReceived
+                val snapshot = machine.state.value
+                if (snapshot.attemptId != token.id || snapshot.phase == ConnectionPhase.Idle ||
+                    snapshot.phase == ConnectionPhase.Error || snapshot.phase == ConnectionPhase.Stopping
+                ) {
+                    return@launch
+                }
+                if (!snapshot.channelReady) {
+                    baselineSent = snapshot.stats.bytesSent
+                    baselineReceived = snapshot.stats.bytesReceived
                     oneWaySince = null
                     onResult(null)
                     continue
                 }
 
-                val current = stats.value
+                val current = snapshot.stats
                 val sentDelta = current.bytesSent - baselineSent
                 val receivedDelta = current.bytesReceived - baselineReceived
 

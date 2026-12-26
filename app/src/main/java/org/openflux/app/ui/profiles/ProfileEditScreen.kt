@@ -59,9 +59,9 @@ import org.openflux.app.R
 import org.openflux.app.ui.home.CaptchaWebViewDialog
 import org.openflux.app.ui.IntTextField
 import org.openflux.app.ui.LongTextField
-import org.openflux.app.vpn.OpenFluxSocks5Service
-import org.openflux.app.vpn.OpenFluxVpnService
-import org.openflux.app.vpn.TunnelStatus
+import org.openflux.app.vpn.ConnectionHub
+import org.openflux.app.vpn.ConnectionPhase
+import org.openflux.app.vpn.SessionMode
 
 
 
@@ -193,12 +193,7 @@ fun ProfileEditScreen(
     var cookieTunnelPending by remember { mutableStateOf(false) }
     var cookieTunnelError by remember { mutableStateOf<String?>(null) }
     val profiles by app.profileRepository.observeAll().collectAsState(initial = emptyList())
-    val vpnStatus by OpenFluxVpnService.callback.status.collectAsState()
-    val vpnUp = vpnStatus is TunnelStatus.Connected
-    val socks5Ready by OpenFluxSocks5Service.callback.channelReady.collectAsState()
-    val socks5Status by OpenFluxSocks5Service.callback.status.collectAsState()
     val socks5Port by app.settingsRepository.socks5Port.collectAsState(initial = 0)
-    val socks5Address = if (socks5Port > 0) "127.0.0.1:$socks5Port" else null
     val cookieRecords by app.cookiePushStore.records.collectAsState()
     val tunnelFailedFormat = stringResource(R.string.profile_edit_cookies_tunnel_failed)
     val tunnelTimeoutMessage = stringResource(R.string.profile_edit_cookies_tunnel_timeout)
@@ -791,17 +786,19 @@ LaunchedEffect(cookieSheetFor) {
         cookieTunnelPending = true
         cookieTunnelError = null
         val settled = withTimeoutOrNull(TUNNEL_WAIT_MS) {
-            snapshotFlow {
-                OpenFluxSocks5Service.callback.channelReady.value to
-                    OpenFluxSocks5Service.callback.status.value
-            }.first { it.first || it.second is TunnelStatus.Error }
+            snapshotFlow { ConnectionHub.state.value }.first { state ->
+                state.mode == SessionMode.SOCKS5 && state.attemptId > 0L &&
+                    (state.channelReady || state.phase == ConnectionPhase.Error)
+            }
         }
         cookieTunnelPending = false
-        val socksError = settled?.second as? TunnelStatus.Error
+        val socksError = (settled?.phase == ConnectionPhase.Error)?.let {
+            settled?.error ?: app.getString(R.string.home_status_error, "")
+        }
         when {
-            settled?.first == true -> Unit
+            settled?.channelReady == true -> Unit
             socksError != null -> {
-                cookieTunnelError = tunnelFailedFormat.format(app, socksError.message)
+                cookieTunnelError = tunnelFailedFormat.format(app, socksError)
                 cookieSheetFor = null
                 onStopTunnelAfterCookies()
             }

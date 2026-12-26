@@ -619,4 +619,18 @@
     <string name="profile_edit_transport_ktalk">Kontur.Talk</string>
     <string name="deploy_keys_doc_url_dion">DION event link</string>
     <string name="deploy_keys_doc_url_ktalk">Kontur.Talk room link</string>
+    <string name="home_status_permission_required">Allow VPN permission</string>
+    <string name="home_status_recovering">Recovering connection…</string>
+    <string name="home_status_stopping">Stopping…</string>
+    <string name="connection_error_permission_revoked">VPN permission revoked</string>
+    <string name="connection_error_permission_denied">VPN permission denied</string>
+    <string name="vpn_notification_establishing">Opening the channel…</string>
+    <string name="vpn_notification_recovering">Recovering connection…</string>
+    <string name="vpn_notification_stopping">Stopping…</string>
+    <string name="socks5_notification_establishing">Listening on %1$s, opening the channel…</string>
+    <string name="socks5_notification_recovering">Recovering on %1$s…</string>
+    <string name="socks5_notification_stopping">Stopping…</string>
+    <string name="tile_subtitle_recovering">Recovering…</string>
+    <string name="tile_subtitle_stopping">Stopping…</string>
+    <string name="tile_subtitle_permission">Allow VPN permission</string>
 </resources>
