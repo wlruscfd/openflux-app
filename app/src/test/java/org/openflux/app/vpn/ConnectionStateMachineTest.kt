@@ -163,6 +163,37 @@ class ConnectionStateMachineTest {
     }
 
     @Test
+    fun listenerStatusAloneStaysEstablishingUntilChannelEventAndChannelLossRecovers() {
+        val token = machine.beginAttempt(SessionMode.SOCKS5, "profile-a")
+
+        assertTrue(machine.onStatus(token, "connected"))
+        assertEquals(ConnectionPhase.Connecting, machine.state.value.phase)
+        assertFalse(machine.state.value.channelReady)
+
+        assertTrue(machine.markInterfaceReady(token))
+        assertEquals(ConnectionPhase.Establishing, machine.state.value.phase)
+        assertFalse(machine.state.value.isConnected)
+        assertFalse(machine.state.value.channelReady)
+
+        assertTrue(machine.onLogEvent(token, "retrying", "1|1|direct_dial|direct dial failed"))
+        assertEquals(ConnectionPhase.Establishing, machine.state.value.phase)
+        assertFalse(machine.state.value.channelReady)
+
+        assertTrue(machine.onLogEvent(token, "connected", "1"))
+        assertEquals(ConnectionPhase.Connected, machine.state.value.phase)
+        assertTrue(machine.state.value.channelReady)
+
+        assertTrue(machine.onLogEvent(token, "retrying", "2|1|direct_closed|direct channel closed"))
+        assertEquals(ConnectionPhase.Recovering, machine.state.value.phase)
+        assertFalse(machine.state.value.channelReady)
+
+        assertTrue(machine.onLogEvent(token, "connected", "2"))
+        assertEquals(ConnectionPhase.Connected, machine.state.value.phase)
+        assertTrue(machine.state.value.channelReady)
+        assertEquals(token.id, machine.state.value.attemptId)
+    }
+
+    @Test
     fun statsGrowthMarksChannelReadyOnlyForCurrentAttempt() {
         val token = machine.beginAttempt(SessionMode.VPN, "profile-a")
         machine.onStatus(token, "connected")
