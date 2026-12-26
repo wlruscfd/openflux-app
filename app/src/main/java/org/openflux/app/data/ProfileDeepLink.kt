@@ -30,6 +30,9 @@ object ProfileDeepLink {
             put("key_token", profile.keyToken)
             put("transport", transportName(profile.manualTransport))
             put("doc_url", profile.docUrl)
+            if (profile.dionGuests != 1) {
+                put("dion_guests", profile.dionGuests)
+            }
             // Omitted (rather than an empty array) for every transport but YANDEX_MULTISTREAM.
             if (profile.docUrls.isNotEmpty()) {
                 put("doc_urls", org.json.JSONArray(profile.docUrls))
@@ -72,6 +75,7 @@ object ProfileDeepLink {
             scriptId = if (transport == ManualTransport.DYNAMIC) rawTransport else "",
             guestTokens = json.optString("client_tokens", ""),
             docUrl = json.optString("doc_url", ""),
+            dionGuests = json.optInt("dion_guests", 1).coerceIn(1, 4),
             docUrls = docUrlsArray?.let { arr -> List(arr.length()) { arr.optString(it, "") } } ?: emptyList(),
             maxToken = json.optString("max_token", ""),
             maxUid = json.optLong("max_uid", 0),

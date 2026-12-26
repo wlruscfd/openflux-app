@@ -613,6 +613,7 @@
     <string name="deploy_keys_delete_confirm_title">Удалить ключ?</string>
     <string name="deploy_keys_delete_confirm_text">%1$s сразу перестанет работать у всех, кто им пользуется.</string>
     <string name="profile_edit_transport_dion">DION</string>
+    <string name="profile_edit_dion_guests">Гостей DION (полос)</string>
     <string name="profile_edit_transport_ktalk">Контур.Толк</string>
     <string name="deploy_keys_doc_url_dion">Ссылка на событие DION</string>
     <string name="deploy_keys_doc_url_ktalk">Ссылка на комнату Контур.Толка</string>

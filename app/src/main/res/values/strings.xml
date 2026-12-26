@@ -616,6 +616,7 @@
     <string name="deploy_keys_delete_confirm_title">Delete key?</string>
     <string name="deploy_keys_delete_confirm_text">%1$s stops working immediately for everyone who uses it.</string>
     <string name="profile_edit_transport_dion">DION</string>
+    <string name="profile_edit_dion_guests">DION guests (lanes)</string>
     <string name="profile_edit_transport_ktalk">Kontur.Talk</string>
     <string name="deploy_keys_doc_url_dion">DION event link</string>
     <string name="deploy_keys_doc_url_ktalk">Kontur.Talk room link</string>

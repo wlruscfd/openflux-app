@@ -513,6 +513,20 @@ fun ProfileEditScreen(
                 }
             }
 
+            if (current.manualTransport == ManualTransport.DION) {
+                Text(stringResource(R.string.profile_edit_dion_guests), modifier = Modifier.padding(top = 12.dp))
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp)) {
+                    listOf(1, 2, 4).forEachIndexed { index, count ->
+                        FilterChip(
+                            selected = current.dionGuests == count,
+                            onClick = { profile = current.copy(dionGuests = count) },
+                            label = { Text(count.toString()) },
+                            modifier = if (index == 0) Modifier else Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+
             QuickFieldPinSection(
                 profile = current,
                 pinnedKeys = pinnedQuickFields,

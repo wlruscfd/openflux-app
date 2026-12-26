@@ -41,6 +41,7 @@ class ProfileRepository(
                 keyToken = profile.keyToken,
                 docUrl = profile.docUrl,
                 scriptId = profile.scriptId,
+                dionGuests = profile.dionGuests.coerceIn(1, 4),
                 docUrls = profile.docUrls,
                 maxToken = profile.maxToken,
                 maxUid = profile.maxUid,
@@ -66,6 +67,7 @@ class ProfileRepository(
             manualTransport = transport,
             docUrl = s.docUrl,
             scriptId = s.scriptId,
+            dionGuests = s.dionGuests.coerceIn(1, 4),
             docUrls = s.docUrls,
             maxToken = s.maxToken,
             maxUid = s.maxUid,
@@ -105,6 +107,9 @@ fun Profile.toStartTunnelConfigJson(
         }
         ManualTransport.YANDEX_MULTISTREAM ->
             put("doc_urls", org.json.JSONArray(docUrls.map { it.trim() }.filter { it.isNotEmpty() }))
+    }
+    if (manualTransport == ManualTransport.DION) {
+        put("dion_guests", dionGuests.coerceIn(1, 4))
     }
     put("mtu", mtu)
     put("dns_upstream", dnsUpstream)

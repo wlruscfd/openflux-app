@@ -83,6 +83,7 @@ data class Profile(
     val manualTransport: ManualTransport = ManualTransport.YANDEX,
     val docUrl: String = "",
     val scriptId: String = "",
+    val dionGuests: Int = 1,
     // YANDEX_MULTISTREAM only: 2+ independent doc URLs; the exit node needs the exact same list (any order).
     val docUrls: List<String> = emptyList(),
     val maxToken: String = "",
