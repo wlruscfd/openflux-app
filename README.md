@@ -36,9 +36,9 @@ The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## What's not supported yet
 
-- Removed transports: Yandex Docs, Volga, Yandex Boards, MAX/"oneme", Yandex Docs multi-stream
-  and Direct are no longer built in. Old profiles that still reference them open with a legacy
-  warning and cannot connect until a supported transport is selected.
+- Legacy transport types removed in this release are no longer built in. Old profiles that still
+  reference them open with a legacy warning and cannot connect until a supported transport is
+  selected.
 - Generic UDP/QUIC passthrough — only TCP and DNS-over-TCP (for UDP/53) are relayed. Most
   software still works because it falls back to TCP, but HTTP/3 and UDP-only apps/games won't
   connect over the tunnel yet.
@@ -109,11 +109,10 @@ payload (before base64url-encoding, no padding):
 
 `transport` only matters when `mode` is `"manual"` - see `ManualTransport` in `data/Profile.kt`.
 Supported wire names are `dion`, `ktalk`, `telemost`, `mailru`, `mts`, `cupsonline`, `avito`,
-`bitrix`, `pruffme`, `ok`, `script`, plus custom catalog ids; links that still name a removed
-transport (`yandex`, `volga`, `boards`, `max`, `oneme`, `direct`, `yandex_multistream`) are
-rejected on import, other catalog ids are treated as dynamic transports, and an empty or invalid
-name falls back to `dion`. A `"key"`-mode profile's transport comes from controlplane itself, not
-the link.
+`bitrix`, `pruffme`, `ok`, `script`, plus custom catalog ids; links that name a removed legacy
+transport are rejected on import, other catalog ids are treated as dynamic transports, and an
+empty or invalid name falls back to `dion`. A `"key"`-mode profile's transport comes from
+controlplane itself, not the link.
 
 `ProfileDeepLink.buildUri(profile)` builds the matching URI from a `Profile`, for whatever
 generates these links (e.g. the controlplane admin panel or the ingest API's response).
