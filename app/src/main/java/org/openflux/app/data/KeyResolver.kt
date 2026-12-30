@@ -12,7 +12,6 @@ import org.json.JSONObject
 
 data class ResolvedKey(
     val docUrl: String,
-    val docUrls: List<String>,
     val transportName: String,
     val e2eEncryption: Boolean,
 )
@@ -54,9 +53,6 @@ class KeyResolver(private val socksPort: () -> Int = { 0 }) {
                     } else {
                         ResolvedKey(
                             docUrl = json.optString("doc_url", ""),
-                            docUrls = json.optJSONArray("doc_urls")?.let { arr ->
-                                (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
-                            } ?: emptyList(),
                             transportName = json.optString("transport", ""),
                             e2eEncryption = json.optBoolean("e2e_encryption", false),
                         )

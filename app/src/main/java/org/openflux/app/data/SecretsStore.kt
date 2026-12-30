@@ -26,10 +26,10 @@ class SecretsStore(context: Context) {
             .putString(key(id, "doc_url"), secrets.docUrl)
             .putString(key(id, "script_id"), secrets.scriptId)
             .putInt(key(id, "dion_guests"), secrets.dionGuests)
-            .putString(key(id, "doc_urls"), secrets.docUrls.joinToString("\n"))
-            .putString(key(id, "max_token"), secrets.maxToken)
-            .putLong(key(id, "max_uid"), secrets.maxUid)
             .putString(key(id, "guest_tokens"), secrets.guestTokens)
+            .remove(key(id, "doc_urls"))
+            .remove(key(id, "max_token"))
+            .remove(key(id, "max_uid"))
             .apply()
     }
 
@@ -39,10 +39,6 @@ class SecretsStore(context: Context) {
         docUrl = prefs.getString(key(id, "doc_url"), "") ?: "",
         scriptId = prefs.getString(key(id, "script_id"), "") ?: "",
         dionGuests = prefs.getInt(key(id, "dion_guests"), 1).coerceIn(1, 4),
-        docUrls = (prefs.getString(key(id, "doc_urls"), "") ?: "")
-            .split("\n").map { it.trim() }.filter { it.isNotEmpty() },
-        maxToken = prefs.getString(key(id, "max_token"), "") ?: "",
-        maxUid = prefs.getLong(key(id, "max_uid"), 0),
         guestTokens = prefs.getString(key(id, "guest_tokens"), "") ?: "",
     )
 
@@ -69,8 +65,5 @@ data class ProfileSecrets(
     val docUrl: String = "",
     val scriptId: String = "",
     val dionGuests: Int = 1,
-    val docUrls: List<String> = emptyList(),
-    val maxToken: String = "",
-    val maxUid: Long = 0,
     val guestTokens: String = "",
 )

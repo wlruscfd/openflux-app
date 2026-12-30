@@ -42,9 +42,6 @@ class ProfileRepository(
                 docUrl = profile.docUrl,
                 scriptId = profile.scriptId,
                 dionGuests = profile.dionGuests.coerceIn(1, 4),
-                docUrls = profile.docUrls,
-                maxToken = profile.maxToken,
-                maxUid = profile.maxUid,
                 guestTokens = profile.guestTokens,
             ),
         )
@@ -57,7 +54,7 @@ class ProfileRepository(
     }
 
     private fun ProfileEntity.toProfile(s: ProfileSecrets): Profile {
-        val transport = runCatching { ManualTransport.valueOf(manualTransport) }.getOrDefault(ManualTransport.YANDEX)
+        val transport = runCatching { ManualTransport.valueOf(manualTransport) }.getOrDefault(ManualTransport.LEGACY)
         return Profile(
             id = id,
             name = name,
@@ -68,15 +65,12 @@ class ProfileRepository(
             docUrl = s.docUrl,
             scriptId = s.scriptId,
             dionGuests = s.dionGuests.coerceIn(1, 4),
-            docUrls = s.docUrls,
-            maxToken = s.maxToken,
-            maxUid = s.maxUid,
             guestTokens = s.guestTokens,
             mtu = mtu,
             dnsUpstream = dnsUpstream,
             forceBootstrapDns = forceBootstrapDns,
             autoReconnect = autoReconnect,
-            e2eEncryption = e2eEncryption && transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.DION && transport != ManualTransport.KTALK && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO && transport != ManualTransport.BITRIX && transport != ManualTransport.PRUFFME && transport != ManualTransport.DYNAMIC && transport != ManualTransport.SCRIPT,
+            e2eEncryption = e2eEncryption && transport != ManualTransport.MAILRU && transport != ManualTransport.TELEMOST && transport != ManualTransport.DION && transport != ManualTransport.KTALK && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO && transport != ManualTransport.BITRIX && transport != ManualTransport.PRUFFME && transport != ManualTransport.DYNAMIC && transport != ManualTransport.SCRIPT,
         )
     }
 }
@@ -95,18 +89,13 @@ fun Profile.toStartTunnelConfigJson(
         put("session", guestTokens)
     }
     when (manualTransport) {
-        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.DION, ManualTransport.KTALK, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.OK -> put("doc_url", docUrl)
+        ManualTransport.MAILRU, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.DION, ManualTransport.KTALK, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.OK -> put("doc_url", docUrl)
         ManualTransport.DYNAMIC -> put("doc_url", docUrl)
         ManualTransport.SCRIPT -> {
             put("script_id", scriptId)
             put("doc_url", docUrl)
         }
-        ManualTransport.MAX -> {
-            put("max_token", maxToken)
-            put("max_uid", maxUid)
-        }
-        ManualTransport.YANDEX_MULTISTREAM ->
-            put("doc_urls", org.json.JSONArray(docUrls.map { it.trim() }.filter { it.isNotEmpty() }))
+        ManualTransport.LEGACY -> Unit
     }
     if (manualTransport == ManualTransport.DION) {
         put("dion_guests", dionGuests.coerceIn(1, 4))
@@ -128,7 +117,7 @@ fun Profile.toStartTunnelConfigJson(
     }
     if (keyToken.isNotBlank()) {
         put("key_token", keyToken)
-        if (e2eEncryption && manualTransport != ManualTransport.MAILRU && manualTransport != ManualTransport.BOARDS && manualTransport != ManualTransport.TELEMOST && manualTransport != ManualTransport.DION && manualTransport != ManualTransport.KTALK && manualTransport != ManualTransport.CUPS && manualTransport != ManualTransport.AVITO && manualTransport != ManualTransport.BITRIX && manualTransport != ManualTransport.PRUFFME && manualTransport != ManualTransport.OK && manualTransport != ManualTransport.DYNAMIC && manualTransport != ManualTransport.SCRIPT) {
+        if (e2eEncryption && manualTransport != ManualTransport.MAILRU && manualTransport != ManualTransport.TELEMOST && manualTransport != ManualTransport.DION && manualTransport != ManualTransport.KTALK && manualTransport != ManualTransport.CUPS && manualTransport != ManualTransport.AVITO && manualTransport != ManualTransport.BITRIX && manualTransport != ManualTransport.PRUFFME && manualTransport != ManualTransport.OK && manualTransport != ManualTransport.DYNAMIC && manualTransport != ManualTransport.SCRIPT && manualTransport != ManualTransport.LEGACY) {
             put("e2e_encryption", true)
         }
     }
@@ -146,12 +135,10 @@ fun Profile.toStartTunnelConfigJson(
     }
 }.toString()
 
-// False for an unresolved KEY profile, or YANDEX_MULTISTREAM with fewer than 2 usable doc_urls.
+// False for an unresolved KEY profile or a profile saved with a removed transport.
 val Profile.isReadyToConnect: Boolean
     get() {
-        if (manualTransport == ManualTransport.YANDEX_MULTISTREAM) {
-            return docUrls.count { it.isNotBlank() } >= 2
-        }
+        if (manualTransport == ManualTransport.LEGACY) return false
         return when (mode) {
             ProfileMode.KEY -> docUrl.isNotBlank()
             ProfileMode.MANUAL -> true

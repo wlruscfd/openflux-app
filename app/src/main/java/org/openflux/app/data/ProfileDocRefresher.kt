@@ -41,12 +41,11 @@ class ProfileDocRefresher(
         val profiles = profileRepository.observeAll().first()
         var updated = 0
         for (profile in profiles) {
-            if ((profile.docUrl.isNotBlank() || profile.docUrls.isNotEmpty()) &&
+            if (profile.docUrl.isNotBlank() &&
                 profile.manualTransport != ManualTransport.CUPS && profile.manualTransport != ManualTransport.AVITO) continue
             val resolved = resolver.resolve(profile.controlUrl, profile.keyToken, viaTunnel) ?: continue
             val docUrl = resolved.docUrl
-            val docUrls = resolved.docUrls
-            if (docUrl.isBlank() && docUrls.isEmpty()) continue
+            if (docUrl.isBlank()) continue
             val transport = if (resolved.transportName.isNotBlank()) {
                 parseTransportName(resolved.transportName)
             } else {
@@ -54,8 +53,7 @@ class ProfileDocRefresher(
             }
             profileRepository.save(
                 profile.copy(
-                    docUrl = if (docUrl.isNotBlank()) docUrl else profile.docUrl,
-                    docUrls = if (docUrls.isNotEmpty()) docUrls else profile.docUrls,
+                    docUrl = docUrl,
                     manualTransport = transport,
                     e2eEncryption = resolved.e2eEncryption || profile.e2eEncryption,
                 ),
@@ -71,10 +69,9 @@ class ProfileDocRefresher(
         val resolved = (resolver.resolve(profile.controlUrl, profile.keyToken, false)
             ?: if (viaTunnel) resolver.resolve(profile.controlUrl, profile.keyToken, true) else null)
             ?: return null
-        if (resolved.docUrl.isBlank() && resolved.docUrls.isEmpty()) return null
+        if (resolved.docUrl.isBlank()) return null
         val updated = profile.copy(
             docUrl = resolved.docUrl,
-            docUrls = resolved.docUrls,
             manualTransport = if (resolved.transportName.isNotBlank()) parseTransportName(resolved.transportName) else profile.manualTransport,
             e2eEncryption = resolved.e2eEncryption || profile.e2eEncryption,
         )

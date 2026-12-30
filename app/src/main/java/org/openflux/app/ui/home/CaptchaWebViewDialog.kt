@@ -271,12 +271,6 @@ fun CaptchaWebViewDialog(
         val urls = listOfNotNull(
             docUrl.takeIf { it.isNotBlank() },
             webView.url,
-            "https://yandex.com/",
-            "https://yandex.ru/",
-            "https://passport.yandex.ru/",
-            "https://auth.yandex.ru/",
-            "https://disk.yandex.ru/",
-            "https://docs.yandex.ru/",
         )
         val merged = LinkedHashMap<String, String>()
         urls.forEach { u -> cm.getCookie(u)?.split(";")?.forEach { part ->

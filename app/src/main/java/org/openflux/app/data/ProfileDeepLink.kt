@@ -28,17 +28,11 @@ object ProfileDeepLink {
             put("mode", if (profile.mode == ProfileMode.MANUAL) "manual" else "key")
             put("control_url", profile.controlUrl)
             put("key_token", profile.keyToken)
-            put("transport", transportName(profile.manualTransport))
+            put("transport", if (profile.manualTransport == ManualTransport.LEGACY) "legacy" else transportName(profile.manualTransport))
             put("doc_url", profile.docUrl)
             if (profile.dionGuests != 1) {
                 put("dion_guests", profile.dionGuests)
             }
-            // Omitted (rather than an empty array) for every transport but YANDEX_MULTISTREAM.
-            if (profile.docUrls.isNotEmpty()) {
-                put("doc_urls", org.json.JSONArray(profile.docUrls))
-            }
-            put("max_token", profile.maxToken)
-            put("max_uid", profile.maxUid)
             put("mtu", profile.mtu)
             put("dns_upstream", profile.dnsUpstream)
             put("force_bootstrap_dns", profile.forceBootstrapDns)
@@ -54,17 +48,17 @@ object ProfileDeepLink {
     private fun decode(data: String): Profile? = runCatching {
         val bytes = Base64.decode(data, BASE64_FLAGS)
         val json = JSONObject(String(bytes, StandardCharsets.UTF_8))
-        val docUrlsArray = json.optJSONArray("doc_urls")
         val rawTransport = json.optString("transport")
         val transport = parseTransportName(rawTransport)
+        if (transport == ManualTransport.LEGACY) return@runCatching null
         val requestedMode = if (json.optString("mode") == "manual") ProfileMode.MANUAL else ProfileMode.KEY
-        val mode = if (transport == ManualTransport.MAILRU || transport == ManualTransport.BOARDS) {
+        val mode = if (transport == ManualTransport.MAILRU) {
             ProfileMode.MANUAL
         } else {
             requestedMode
         }
         val e2e = json.optBoolean("e2e_encryption", false) &&
-            transport != ManualTransport.MAILRU && transport != ManualTransport.BOARDS && transport != ManualTransport.TELEMOST && transport != ManualTransport.DION && transport != ManualTransport.KTALK && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO
+            transport != ManualTransport.MAILRU && transport != ManualTransport.TELEMOST && transport != ManualTransport.DION && transport != ManualTransport.KTALK && transport != ManualTransport.CUPS && transport != ManualTransport.AVITO
         Profile(
             id = "",
             name = json.optString("name", ""),
@@ -76,9 +70,6 @@ object ProfileDeepLink {
             guestTokens = json.optString("client_tokens", ""),
             docUrl = json.optString("doc_url", ""),
             dionGuests = json.optInt("dion_guests", 1).coerceIn(1, 4),
-            docUrls = docUrlsArray?.let { arr -> List(arr.length()) { arr.optString(it, "") } } ?: emptyList(),
-            maxToken = json.optString("max_token", ""),
-            maxUid = json.optLong("max_uid", 0),
             mtu = json.optInt("mtu", 1400),
             dnsUpstream = json.optString("dns_upstream", "77.88.8.8"),
             forceBootstrapDns = json.optString("force_bootstrap_dns", ""),

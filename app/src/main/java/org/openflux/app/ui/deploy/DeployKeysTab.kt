@@ -62,10 +62,7 @@ import org.openflux.app.R
 import org.openflux.app.data.AdminKey
 
 private val keyTransports = listOf(
-    "yandex" to R.string.profile_edit_transport_yandex,
-    "volga" to R.string.profile_edit_transport_volga,
     "mailru" to R.string.profile_edit_transport_mailru,
-    "boards" to R.string.profile_edit_transport_boards,
     "mts" to R.string.profile_edit_transport_mts,
     "telemost" to R.string.profile_edit_transport_telemost,
     "dion" to R.string.profile_edit_transport_dion,
@@ -80,12 +77,12 @@ fun DeployKeysTab(viewModel: DeployServerDetailViewModel) {
     val keys by viewModel.keys.collectAsState()
     var formOpen by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
-    var transport by remember { mutableStateOf("yandex") }
+    var transport by remember { mutableStateOf("dion") }
     var docUrl by remember { mutableStateOf("") }
     var trafficLimitGb by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<AdminKey?>(null) }
     var editLabel by remember { mutableStateOf("") }
-    var editTransport by remember { mutableStateOf("yandex") }
+    var editTransport by remember { mutableStateOf("dion") }
     var editDocUrl by remember { mutableStateOf("") }
     var editLimitGb by remember { mutableStateOf("") }
     var editEnabled by remember { mutableStateOf(true) }
@@ -138,7 +135,7 @@ fun DeployKeysTab(viewModel: DeployServerDetailViewModel) {
                             onClick = {
                                 viewModel.createKey(label, docUrl, trafficLimitGb.toDoubleOrNull(), "", transport)
                                 label = ""
-                                transport = "yandex"
+                                transport = "dion"
                                 docUrl = ""
                                 trafficLimitGb = ""
                                 formOpen = false
@@ -370,11 +367,10 @@ internal fun docUrlLabelRes(transport: String): Int = when (transport) {
     "dion" -> R.string.deploy_keys_doc_url_dion
     "ktalk" -> R.string.deploy_keys_doc_url_ktalk
     "cupsonline" -> R.string.deploy_keys_doc_url_cups
-    "boards" -> R.string.deploy_keys_doc_url_boards
     "mailru" -> R.string.deploy_keys_doc_url_mailru
     "bitrix" -> R.string.deploy_keys_doc_url_bitrix
     "pruffme" -> R.string.deploy_keys_doc_url_pruffme
-    else -> R.string.deploy_keys_doc_url_yandex
+    else -> R.string.deploy_keys_doc_url
 }
 
 @Composable

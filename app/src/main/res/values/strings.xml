@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OpenFlux</string>
 
@@ -16,7 +16,6 @@
     <string name="home_status_captcha_pending">Waiting for a CAPTCHA check</string>
     <string name="home_status_captcha_open">Solve the check to continue</string>
     <string name="home_solve_check">Solve the check</string>
-    <string name="home_status_wrong_editor_type">This document was created in Yandex\'s newer editor - try a document from the old (classic) editor, or switch this profile to Volga</string>
     <string name="home_status_connected">Connected</string>
     <string name="home_status_error">Error: %1$s</string>
     <string name="home_no_profile">No profile selected — add one on the Profiles tab</string>
@@ -54,7 +53,7 @@
     <string name="logs_attempt_connecting">Connection attempt #%1$d…</string>
     <string name="logs_attempt_connected">Connected (attempt #%1$d)</string>
     <string name="logs_attempt_retry">Attempt #%1$d failed (%2$s). Retrying in %3$ds.</string>
-    <string name="logs_captcha_required">Yandex asked for a CAPTCHA - solve it in the prompt to continue.</string>
+    <string name="logs_captcha_required">The service asked for a CAPTCHA - solve it in the prompt to continue.</string>
     <string name="logs_reason_fetch_failed">couldn\'t fetch the document</string>
     <string name="logs_reason_dial_failed">couldn\'t open the connection</string>
     <string name="logs_reason_handshake_failed">the server didn\'t confirm the connection</string>
@@ -123,23 +122,13 @@
     <string name="profile_edit_doc_url_key_hint">Filled in automatically when you import a link; you can also paste one here directly.</string>
     <string name="profile_edit_e2e_encryption">End-to-end encryption</string>
     <string name="profile_edit_e2e_encryption_hint">Encrypts tunnel traffic using this key. Turn on only after confirming the exit node has been updated to support it - an older exit node cannot understand encrypted traffic at all.</string>
-    <string name="profile_edit_doc_url_yandex_hint">If this fails with a balancer_url/config error, the document may be a newer Yandex Docs type - try the Volga transport instead.</string>
-    <string name="profile_edit_transport_yandex">Yandex Docs</string>
-    <string name="profile_edit_transport_volga">Volga</string>
-    <string name="profile_edit_transport_max">MAX</string>
     <string name="profile_edit_transport_mailru">Mail.ru</string>
-    <string name="profile_edit_transport_boards">Yandex Boards</string>
     <string name="profile_edit_transport_mts">MTS Link Boards</string>
     <string name="profile_edit_transport_telemost">Telemost</string>
     <string name="profile_edit_transport_cups">Cups</string>
     <string name="profile_edit_transport_avito">Avito</string>
     <string name="profile_edit_transport_bitrix">Bitrix</string>
     <string name="profile_edit_transport_pruffme">PRUFFME</string>
-    <string name="profile_edit_max_token">MAX account auth token</string>
-    <string name="profile_edit_max_uid">Contact user ID to call</string>
-    <string name="profile_edit_transport_multistream">Yandex Docs (multi-stream)</string>
-    <string name="profile_edit_doc_urls">Doc URLs (one per line)</string>
-    <string name="profile_edit_doc_urls_hint">At least 2 independent Yandex Docs URLs, for higher throughput. The exit node needs the exact same list.</string>
     <string name="profile_edit_advanced">Advanced settings</string>
     <string name="profile_edit_mtu">MTU</string>
     <string name="profile_edit_dns">DNS server</string>
@@ -375,11 +364,9 @@
 	<string name="deploy_keys_doc_url_mts">MTS Link Boards link</string>
 	<string name="deploy_keys_doc_url_telemost">Yandex Telemost conference link</string>
 	<string name="deploy_keys_doc_url_cups">cups.online room list</string>
-	<string name="deploy_keys_doc_url_boards">Yandex Boards link</string>
 	<string name="deploy_keys_doc_url_mailru">Mail.ru Boards link</string>
 	<string name="deploy_keys_doc_url_bitrix">Bitrix24 board link</string>
 	<string name="deploy_keys_doc_url_pruffme">PRUFFME whiteboard link</string>
-	<string name="deploy_keys_doc_url_yandex">Yandex Docs link</string>
 	<string name="deploy_keys_saved">Saved</string>
 	<string name="deploy_keys_edit_enabled">Enabled</string>
 	<string name="deploy_keys_edit_cancel">Cancel</string>
@@ -524,9 +511,6 @@
     <string name="quick_field_doc_url_call">Call link</string>
     <string name="quick_field_doc_url_conference">Conference link</string>
     <string name="quick_field_doc_url_room">Room link</string>
-    <string name="quick_field_doc_urls">Document links</string>
-    <string name="quick_field_max_token">Account token</string>
-    <string name="quick_field_max_uid">Contact ID</string>
     <string name="quick_field_guest_tokens">Guest sessions</string>
     <string name="quick_field_ok_auth">OK auth token</string>
     <string name="quick_field_ok_streams">Streams (1–16)</string>
@@ -547,10 +531,8 @@
     <string name="quick_field_copied">Copied</string>
     <string name="quick_field_next_connection">Takes effect on the next connection</string>
     <string name="quick_field_error_url">Enter a full link starting with https://</string>
-    <string name="quick_field_error_two_urls">Add at least two links, one per line</string>
     <string name="quick_field_error_number">Digits only</string>
     <string name="quick_field_error_streams">Enter a number from 1 to 16</string>
-    <string name="quick_field_hint_one_per_line">One link per line</string>
     <string name="profile_edit_quick_fields">On the home screen</string>
     <string name="profile_edit_quick_fields_hint">Starred fields can be edited right from the home screen</string>
 
@@ -634,4 +616,6 @@
     <string name="tile_subtitle_recovering">Recovering…</string>
     <string name="tile_subtitle_stopping">Stopping…</string>
     <string name="tile_subtitle_permission">Allow VPN permission</string>
+    <string name="profile_edit_transport_legacy">Legacy</string>
+    <string name="profile_edit_legacy_warning">This profile uses a removed transport. Pick a supported transport and save the profile.</string>
 </resources>

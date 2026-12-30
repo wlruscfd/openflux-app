@@ -36,10 +36,9 @@ The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## What's not supported yet
 
-- Only the Yandex Docs transport (the MAX/"oneme" transport pulls in a dependency —
-  `github.com/wlynxg/anet` — whose `go:linkname` hook into the standard library doesn't build
-  against every Go toolchain; there's no newer release fixing it, and the controlplane-managed
-  "key" flow is Yandex-only anyway, so it isn't missed here).
+- Removed transports: Yandex Docs, Volga, Yandex Boards, MAX/"oneme", Yandex Docs multi-stream
+  and Direct are no longer built in. Old profiles that still reference them open with a legacy
+  warning and cannot connect until a supported transport is selected.
 - Generic UDP/QUIC passthrough — only TCP and DNS-over-TCP (for UDP/53) are relayed. Most
   software still works because it falls back to TCP, but HTTP/3 and UDP-only apps/games won't
   connect over the tunnel yet.
@@ -75,10 +74,12 @@ Both kinds are configured globally (Settings) and apply to every profile:
 
 Each profile is either:
 - **Access key** — a [controlplane](https://github.com/wlruscfd/openflux-server/tree/main/controlplane)
-  base URL + key token. The app resolves this to a Yandex Docs URL via `POST /v1/resolve` (through
-  `mobile.Mobile.resolveKey`) each time it connects, so the actual doc URL is never stored on-device.
-- **Manual** — a raw Yandex Docs URL, for testing against your own exit node the way the desktop
-  CLI's `--url` flag works.
+  base URL + key token. The app resolves this to a document or room URL and transport via
+  `POST /v1/resolve` (through `mobile.Mobile.resolveKey`) each time it connects, so the actual doc
+  URL is never stored on-device.
+- **Manual** — a raw document or room URL for a supported transport, for testing against your own
+  exit node the way the desktop CLI's `--url` flag works. New profiles default to DION; choose
+  another supported transport in the editor.
 
 Only one profile can be connected at a time (matches how a device has one active VPN connection).
 Secrets (key token / doc URL) are stored in `EncryptedSharedPreferences`, backed by the Android
@@ -98,19 +99,21 @@ payload (before base64url-encoding, no padding):
   "mode": "key",
   "control_url": "https://control.example.com",
   "key_token": "key_...",
-  "transport": "yandex",
+  "transport": "dion",
   "doc_url": "",
-  "max_token": "",
-  "max_uid": 0,
   "mtu": 1400,
   "dns_upstream": "77.88.8.8",
   "auto_reconnect": true
 }
 ```
 
-`transport` (`"yandex"` or `"max"`) and `max_token`/`max_uid` only matter when `mode` is `"manual"` - see
-`ManualTransport` in `data/Profile.kt`. A `"key"`-mode profile's transport comes from controlplane
-itself, not the link.
+`transport` only matters when `mode` is `"manual"` - see `ManualTransport` in `data/Profile.kt`.
+Supported wire names are `dion`, `ktalk`, `telemost`, `mailru`, `mts`, `cupsonline`, `avito`,
+`bitrix`, `pruffme`, `ok`, `script`, plus custom catalog ids; links that still name a removed
+transport (`yandex`, `volga`, `boards`, `max`, `oneme`, `direct`, `yandex_multistream`) are
+rejected on import, other catalog ids are treated as dynamic transports, and an empty or invalid
+name falls back to `dion`. A `"key"`-mode profile's transport comes from controlplane itself, not
+the link.
 
 `ProfileDeepLink.buildUri(profile)` builds the matching URI from a `Profile`, for whatever
 generates these links (e.g. the controlplane admin panel or the ingest API's response).

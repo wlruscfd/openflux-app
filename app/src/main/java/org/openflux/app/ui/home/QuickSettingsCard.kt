@@ -213,7 +213,7 @@ private fun QuickFieldRow(profile: Profile, field: QuickField, onEdit: () -> Uni
                     modifier = Modifier.size(20.dp),
                 )
             }
-            if (field.kind == QuickFieldKind.URL || field.kind == QuickFieldKind.URL_LIST) {
+            if (field.kind == QuickFieldKind.URL) {
                 IconButton(onClick = { shareText(context, value, shareTitle) }) {
                     Icon(
                         imageVector = Icons.Outlined.Share,
@@ -245,7 +245,7 @@ private fun QuickFieldEditor(
     var draft by rememberSaveable(profile.id, field.key) { mutableStateOf(original) }
     var showOkLogin by rememberSaveable(profile.id, field.key) { mutableStateOf(false) }
     val error = validateQuickField(field, draft)
-    val multiline = field.kind == QuickFieldKind.URL_LIST || field.kind == QuickFieldKind.TEXTAREA
+    val multiline = field.kind == QuickFieldKind.TEXTAREA
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (field == QuickField.OK_AUTH) {
@@ -276,7 +276,7 @@ private fun QuickFieldEditor(
             maxLines = if (multiline) 6 else 1,
             keyboardOptions = KeyboardOptions(
                 keyboardType = when (field.kind) {
-                    QuickFieldKind.URL, QuickFieldKind.URL_LIST -> KeyboardType.Uri
+                    QuickFieldKind.URL -> KeyboardType.Uri
                     QuickFieldKind.NUMBER -> KeyboardType.Number
                     QuickFieldKind.SECRET -> KeyboardType.Password
                     QuickFieldKind.TEXTAREA -> KeyboardType.Text
@@ -285,7 +285,6 @@ private fun QuickFieldEditor(
             supportingText = {
                 val text = when {
                     error != null && draft.isNotBlank() -> errorText(error)
-                    field.kind == QuickFieldKind.URL_LIST -> stringResource(R.string.quick_field_hint_one_per_line)
                     tunnelActive -> stringResource(R.string.quick_field_next_connection)
                     else -> null
                 }
@@ -316,7 +315,6 @@ private fun QuickFieldEditor(
 private fun errorText(error: QuickFieldError): String = stringResource(
     when (error) {
         QuickFieldError.INVALID_URL -> R.string.quick_field_error_url
-        QuickFieldError.TOO_FEW_URLS -> R.string.quick_field_error_two_urls
         QuickFieldError.NOT_A_NUMBER -> R.string.quick_field_error_number
         QuickFieldError.OUT_OF_RANGE -> R.string.quick_field_error_streams
     },
@@ -331,9 +329,6 @@ fun quickFieldLabel(profile: Profile, field: QuickField): String = stringResourc
             QuickLinkRole.CONFERENCE -> R.string.quick_field_doc_url_conference
             QuickLinkRole.ROOM -> R.string.quick_field_doc_url_room
         }
-        QuickField.DOC_URLS -> R.string.quick_field_doc_urls
-        QuickField.MAX_TOKEN -> R.string.quick_field_max_token
-        QuickField.MAX_UID -> R.string.quick_field_max_uid
         QuickField.GUEST_TOKENS -> R.string.quick_field_guest_tokens
         QuickField.OK_AUTH -> R.string.quick_field_ok_auth
         QuickField.OK_STREAMS -> R.string.quick_field_ok_streams
@@ -347,7 +342,7 @@ private fun transportDisplayName(profile: Profile): String = when (profile.manua
 
 private fun displayValue(field: QuickField, value: String): String = when (field.kind) {
     QuickFieldKind.SECRET -> "••••••" + value.takeLast(4)
-    QuickFieldKind.URL_LIST, QuickFieldKind.TEXTAREA -> {
+    QuickFieldKind.TEXTAREA -> {
         val lines = value.lines().filter { it.isNotBlank() }
         if (lines.size > 1) "${lines.first()}  +${lines.size - 1}" else lines.firstOrNull().orEmpty()
     }

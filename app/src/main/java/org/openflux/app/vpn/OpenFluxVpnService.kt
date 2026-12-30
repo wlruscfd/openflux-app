@@ -134,8 +134,8 @@ class OpenFluxVpnService : VpnService(), Protector {
             return
         }
         if (!profile.isReadyToConnect) {
-            val reason = if (profile.manualTransport == ManualTransport.YANDEX_MULTISTREAM) {
-                "multistream needs 2+ doc URLs - open the profile and add another"
+            val reason = if (profile.manualTransport == ManualTransport.LEGACY) {
+                "this profile uses a removed transport - open the profile and pick a supported one"
             } else {
                 "key not resolved yet - open the profile and tap \"Check key\""
             }

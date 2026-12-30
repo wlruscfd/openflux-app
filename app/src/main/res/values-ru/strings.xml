@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OpenFlux</string>
 
@@ -13,7 +13,6 @@
     <string name="home_status_stopped">Не подключено</string>
     <string name="home_status_connecting">Подключение…</string>
     <string name="home_status_connecting_channel">Устанавливаем туннель…</string>
-    <string name="home_status_wrong_editor_type">Документ создан в новом редакторе Яндекса — попробуйте документ из старого редактора или переключите профиль на Волгу</string>
     <string name="home_status_connected">Подключено</string>
     <string name="home_status_error">Ошибка: %1$s</string>
     <string name="home_no_profile">Нет профиля — добавьте его на вкладке «Профили»</string>
@@ -51,7 +50,7 @@
     <string name="logs_attempt_connecting">Попытка подключения №%1$d…</string>
     <string name="logs_attempt_connected">Подключено (попытка №%1$d)</string>
     <string name="logs_attempt_retry">Попытка №%1$d не удалась (%2$s). Повтор через %3$d с.</string>
-    <string name="logs_captcha_required">Яндекс запросил капчу — решите её во всплывающем окне, чтобы продолжить.</string>
+    <string name="logs_captcha_required">Сервис запросил проверку CAPTCHA - решите её в окне, чтобы продолжить.</string>
     <string name="logs_reason_fetch_failed">не удалось получить данные документа</string>
     <string name="logs_reason_dial_failed">не удалось установить соединение</string>
     <string name="logs_reason_handshake_failed">сервер не подтвердил подключение</string>
@@ -120,23 +119,13 @@
     <string name="profile_edit_doc_url_key_hint">Заполняется автоматически при импорте ссылки; можно вставить и вручную.</string>
     <string name="profile_edit_e2e_encryption">Сквозное шифрование (E2E)</string>
     <string name="profile_edit_e2e_encryption_hint">Шифрует трафик туннеля этим ключом. Включайте только после того, как убедитесь, что экзит-нода обновлена и поддерживает это — старая экзит-нода вообще не понимает зашифрованный трафик.</string>
-    <string name="profile_edit_doc_url_yandex_hint">Если не подключается с ошибкой про balancer_url/конфиг — возможно, документ нового типа Yandex Docs, попробуйте транспорт Volga.</string>
-    <string name="profile_edit_transport_yandex">Yandex Docs</string>
-    <string name="profile_edit_transport_volga">Volga</string>
-    <string name="profile_edit_transport_max">MAX</string>
     <string name="profile_edit_transport_mailru">Mail.ru</string>
-    <string name="profile_edit_transport_boards">Яндекс Доски</string>
     <string name="profile_edit_transport_mts">MTS Link Доски</string>
     <string name="profile_edit_transport_telemost">Телемост</string>
     <string name="profile_edit_transport_cups">Cups</string>
     <string name="profile_edit_transport_avito">Avito</string>
     <string name="profile_edit_transport_bitrix">Bitrix</string>
     <string name="profile_edit_transport_pruffme">PRUFFME</string>
-    <string name="profile_edit_max_token">Токен авторизации аккаунта MAX</string>
-    <string name="profile_edit_max_uid">ID пользователя для звонка</string>
-    <string name="profile_edit_transport_multistream">Yandex Docs (мультистрим)</string>
-    <string name="profile_edit_doc_urls">Ссылки на документы (по одной на строку)</string>
-    <string name="profile_edit_doc_urls_hint">Минимум 2 независимых ссылки Yandex Docs — для увеличения скорости. На экзит-ноде должен быть тот же список.</string>
     <string name="profile_edit_advanced">Дополнительные настройки</string>
     <string name="profile_edit_mtu">MTU</string>
     <string name="profile_edit_dns">DNS-сервер</string>
@@ -374,11 +363,9 @@
 	<string name="deploy_keys_doc_url_mts">Ссылка на MTS Link Доски</string>
 	<string name="deploy_keys_doc_url_telemost">Ссылка на конференцию Яндекс Телемоста</string>
 	<string name="deploy_keys_doc_url_cups">Список комнат cups.online</string>
-	<string name="deploy_keys_doc_url_boards">Ссылка на Яндекс Доски</string>
 	<string name="deploy_keys_doc_url_mailru">Ссылка на Mail.ru Boards</string>
 	<string name="deploy_keys_doc_url_bitrix">Ссылка на доску Bitrix24</string>
 	<string name="deploy_keys_doc_url_pruffme">Ссылка на доску PRUFFME</string>
-	<string name="deploy_keys_doc_url_yandex">Ссылка на Yandex Docs</string>
 	<string name="deploy_keys_saved">Сохранено</string>
 	    <string name="profile_edit_refresh_doc">Обновить документ с ноды</string>
     <string name="profile_edit_refresh_doc_running">Обновляю...</string>
@@ -521,9 +508,6 @@
     <string name="quick_field_doc_url_call">Ссылка на звонок</string>
     <string name="quick_field_doc_url_conference">Ссылка на конференцию</string>
     <string name="quick_field_doc_url_room">Ссылка на комнату</string>
-    <string name="quick_field_doc_urls">Ссылки на документы</string>
-    <string name="quick_field_max_token">Токен аккаунта</string>
-    <string name="quick_field_max_uid">ID собеседника</string>
     <string name="quick_field_guest_tokens">Гостевые сессии</string>
     <string name="quick_field_ok_auth">Токен авторизации OK</string>
     <string name="quick_field_ok_streams">Потоки (1–16)</string>
@@ -544,10 +528,8 @@
     <string name="quick_field_copied">Скопировано</string>
     <string name="quick_field_next_connection">Применится при следующем подключении</string>
     <string name="quick_field_error_url">Введите полную ссылку, начиная с https://</string>
-    <string name="quick_field_error_two_urls">Нужно минимум две ссылки, по одной на строку</string>
     <string name="quick_field_error_number">Только цифры</string>
     <string name="quick_field_error_streams">Введите число от 1 до 16</string>
-    <string name="quick_field_hint_one_per_line">По одной ссылке на строку</string>
     <string name="profile_edit_quick_fields">На главном экране</string>
     <string name="profile_edit_quick_fields_hint">Поля со звёздочкой можно менять прямо на главном экране</string>
 
@@ -631,4 +613,6 @@
     <string name="tile_subtitle_recovering">Восстановление…</string>
     <string name="tile_subtitle_stopping">Остановка…</string>
     <string name="tile_subtitle_permission">Разрешите VPN</string>
+    <string name="profile_edit_transport_legacy">Устаревший</string>
+    <string name="profile_edit_legacy_warning">Профиль использует удалённый транспорт. Выберите поддерживаемый транспорт и сохраните профиль.</string>
 </resources>

@@ -58,7 +58,6 @@ import org.openflux.app.OpenFluxApplication
 import org.openflux.app.R
 import org.openflux.app.ui.home.CaptchaWebViewDialog
 import org.openflux.app.ui.IntTextField
-import org.openflux.app.ui.LongTextField
 import org.openflux.app.vpn.ConnectionHub
 import org.openflux.app.vpn.ConnectionPhase
 import org.openflux.app.vpn.SessionMode
@@ -143,10 +142,6 @@ private fun cookiePushAvailable(profile: Profile): Boolean =
     profile.controlUrl.isNotBlank() &&
         profile.keyToken.isNotBlank() &&
         profile.manualTransport in setOf(
-            ManualTransport.YANDEX,
-            ManualTransport.VOLGA,
-            ManualTransport.BOARDS,
-            ManualTransport.YANDEX_MULTISTREAM,
             ManualTransport.DYNAMIC,
             ManualTransport.BITRIX,
             ManualTransport.PRUFFME,
@@ -274,27 +269,9 @@ fun ProfileEditScreen(
                     )
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp)) {
                         FilterChip(
-                            selected = current.manualTransport == ManualTransport.YANDEX,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.YANDEX) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_yandex)) },
-                        )
-                        FilterChip(
-                            selected = current.manualTransport == ManualTransport.YANDEX_MULTISTREAM,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.YANDEX_MULTISTREAM) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_multistream)) },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        FilterChip(
                             selected = current.manualTransport == ManualTransport.MAILRU,
                             onClick = { profile = current.copy(manualTransport = ManualTransport.MAILRU) },
                             label = { Text(stringResource(R.string.profile_edit_transport_mailru)) },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        FilterChip(
-                            selected = current.manualTransport == ManualTransport.BOARDS,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.BOARDS) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_boards)) },
-                            modifier = Modifier.padding(start = 8.dp),
                         )
                         FilterChip(
                             selected = current.manualTransport == ManualTransport.MTS,
@@ -369,28 +346,17 @@ fun ProfileEditScreen(
                             }
                         }
                     }
-                    if (current.manualTransport == ManualTransport.YANDEX_MULTISTREAM) {
-                        OutlinedTextField(
-                            value = current.docUrls.joinToString("\n"),
-                            onValueChange = { profile = current.copy(docUrls = it.split("\n")) },
-                            label = { Text(stringResource(R.string.profile_edit_doc_urls)) },
-                            supportingText = { Text(stringResource(R.string.profile_edit_doc_urls_hint)) },
-                            minLines = 3,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                        )
-                    } else {
-                        OutlinedTextField(
-                            value = current.docUrl,
-                            onValueChange = { profile = current.copy(docUrl = it) },
-                            label = { Text(stringResource(when (current.manualTransport) {
-                                    ManualTransport.DION -> R.string.deploy_keys_doc_url_dion
-                                    ManualTransport.KTALK -> R.string.deploy_keys_doc_url_ktalk
-                                    else -> R.string.profile_edit_doc_url
-                                })) },
-                            supportingText = { Text(stringResource(R.string.profile_edit_doc_url_key_hint)) },
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                        )
-                    }
+                    OutlinedTextField(
+                        value = current.docUrl,
+                        onValueChange = { profile = current.copy(docUrl = it) },
+                        label = { Text(stringResource(when (current.manualTransport) {
+                                ManualTransport.DION -> R.string.deploy_keys_doc_url_dion
+                                ManualTransport.KTALK -> R.string.deploy_keys_doc_url_ktalk
+                                else -> R.string.profile_edit_doc_url
+                            })) },
+                        supportingText = { Text(stringResource(R.string.profile_edit_doc_url_key_hint)) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    )
                     if (current.keyToken.isNotBlank() && current.manualTransport != ManualTransport.DION && current.manualTransport != ManualTransport.KTALK) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -416,33 +382,9 @@ fun ProfileEditScreen(
                 ProfileMode.MANUAL -> {
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp)) {
                         FilterChip(
-                            selected = current.manualTransport == ManualTransport.YANDEX,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.YANDEX) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_yandex)) },
-                        )
-                        FilterChip(
-                            selected = current.manualTransport == ManualTransport.VOLGA,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.VOLGA) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_volga)) },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        FilterChip(
-                            selected = current.manualTransport == ManualTransport.MAX,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.MAX) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_max)) },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        FilterChip(
                             selected = current.manualTransport == ManualTransport.MAILRU,
                             onClick = { profile = current.copy(manualTransport = ManualTransport.MAILRU) },
                             label = { Text(stringResource(R.string.profile_edit_transport_mailru)) },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        FilterChip(
-                            selected = current.manualTransport == ManualTransport.BOARDS,
-                            onClick = { profile = current.copy(manualTransport = ManualTransport.BOARDS) },
-                            label = { Text(stringResource(R.string.profile_edit_transport_boards)) },
-                            modifier = Modifier.padding(start = 8.dp),
                         )
                         FilterChip(
                             selected = current.manualTransport == ManualTransport.DION,
@@ -458,7 +400,7 @@ fun ProfileEditScreen(
                         )
                     }
                     when (current.manualTransport) {
-                        ManualTransport.YANDEX, ManualTransport.VOLGA, ManualTransport.MAILRU, ManualTransport.BOARDS, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.DION, ManualTransport.KTALK, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.OK, ManualTransport.DYNAMIC, ManualTransport.SCRIPT -> {
+                        ManualTransport.MAILRU, ManualTransport.MTS, ManualTransport.TELEMOST, ManualTransport.DION, ManualTransport.KTALK, ManualTransport.CUPS, ManualTransport.AVITO, ManualTransport.BITRIX, ManualTransport.PRUFFME, ManualTransport.OK, ManualTransport.DYNAMIC, ManualTransport.SCRIPT -> {
                             OutlinedTextField(
                                 value = current.docUrl,
                                 onValueChange = { profile = current.copy(docUrl = it) },
@@ -467,11 +409,6 @@ fun ProfileEditScreen(
                                     ManualTransport.KTALK -> R.string.deploy_keys_doc_url_ktalk
                                     else -> R.string.profile_edit_doc_url
                                 })) },
-                                supportingText = if (current.manualTransport == ManualTransport.YANDEX) {
-                                    { Text(stringResource(R.string.profile_edit_doc_url_yandex_hint)) }
-                                } else {
-                                    null
-                                },
                                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             )
                             if (current.manualTransport == ManualTransport.OK) {
@@ -484,33 +421,18 @@ fun ProfileEditScreen(
                                 )
                             }
                         }
-                        ManualTransport.MAX -> {
-                            OutlinedTextField(
-                                value = current.maxToken,
-                                onValueChange = { profile = current.copy(maxToken = it) },
-                                label = { Text(stringResource(R.string.profile_edit_max_token)) },
-                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                            )
-                            LongTextField(
-                                value = current.maxUid,
-                                onValueChange = { profile = current.copy(maxUid = it) },
-                                label = { Text(stringResource(R.string.profile_edit_max_uid)) },
-                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                            )
-                        }
-                        ManualTransport.YANDEX_MULTISTREAM -> {
-                            // Unreachable from this screen's chips now, but an older/imported profile can still carry it.
-                            OutlinedTextField(
-                                value = current.docUrls.joinToString("\n"),
-                                onValueChange = { profile = current.copy(docUrls = it.split("\n")) },
-                                label = { Text(stringResource(R.string.profile_edit_doc_urls)) },
-                                supportingText = { Text(stringResource(R.string.profile_edit_doc_urls_hint)) },
-                                minLines = 3,
-                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                            )
-                        }
+                        ManualTransport.LEGACY -> {}
                     }
                 }
+            }
+
+            if (current.manualTransport == ManualTransport.LEGACY) {
+                Text(
+                    stringResource(R.string.profile_edit_legacy_warning),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
 
             if (current.manualTransport == ManualTransport.DION) {

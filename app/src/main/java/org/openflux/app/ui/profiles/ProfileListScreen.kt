@@ -83,12 +83,11 @@ class ProfileListViewModel(
     /** Saves an imported profile, filling in a document the key has not published yet. */
     fun saveImported(profile: Profile) {
         viewModelScope.launch {
-            val saved = if (profile.docUrl.isBlank() && profile.docUrls.isEmpty()) {
+            val saved = if (profile.docUrl.isBlank()) {
                 val resolved = KeyResolver().resolve(profile.controlUrl, profile.keyToken)
-                if (resolved != null && (resolved.docUrl.isNotBlank() || resolved.docUrls.isNotEmpty())) {
+                if (resolved != null && resolved.docUrl.isNotBlank()) {
                     profile.copy(
                         docUrl = resolved.docUrl,
-                        docUrls = resolved.docUrls,
                         manualTransport = if (resolved.transportName.isNotBlank()) {
                             parseTransportName(resolved.transportName)
                         } else {

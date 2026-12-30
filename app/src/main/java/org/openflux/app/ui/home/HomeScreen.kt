@@ -492,9 +492,6 @@ private fun statusLabel(connection: ConnectionSnapshot): String {
     val captchaDialogShowing = connection.captchaDocUrl != null
     return when {
         connection.phase == ConnectionPhase.Idle -> stringResource(R.string.home_status_stopped)
-        (connection.phase == ConnectionPhase.Connecting || connection.phase == ConnectionPhase.Establishing) &&
-            connection.lastRetryDetail?.contains("balancer_url", ignoreCase = true) == true ->
-            stringResource(R.string.home_status_wrong_editor_type)
         connection.phase == ConnectionPhase.Error ->
             stringResource(R.string.home_status_error, connection.error.orEmpty())
         connection.phase == ConnectionPhase.PermissionRequired ->
