@@ -1,124 +1,56 @@
-# OpenFlux Android app
+# OpenFlux Android
 
-**English** | [Русский](README.ru.md)
+**Русский** | [English](README.en.md)
 
-For DION or Kontur.Talk, update the node and app together. Choose the transport when creating a key or a manual profile and paste a guest-enabled event or room link. Use a dedicated room. DION requires a WebRTC DataChannel. Chat carries signaling only. With dynamic transports enabled, the app installs the bundled signed DION module once. Disable it for native Go. Add a trusted update index and its public key for independent updates. Neither transport supports optional OpenFlux E2E.
+Android-клиент для [OpenFlux](https://github.com/wlruscfd/openflux-server) на Kotlin и Jetpack Compose (`minSdk 26`, `targetSdk 35`, встраивает Go-ядро `openflux.aar`). Работает в связке с вашим выходным узлом [openflux-server](https://github.com/wlruscfd/openflux-server) или [openflux-relay](https://github.com/wlruscfd/openflux-relay); серверную инфраструктуру помогает развернуть [openflux-deploy](https://github.com/wlruscfd/openflux-deploy).
 
-A fork of [p1neappleXpress/OpenFlux](https://github.com/p1neappleXpress/OpenFlux). A standalone
-Android client with multiple switchable profiles, built on top of the same Go core
-(`transport`, `tunnel`) as the desktop client/exit-node — via [`gomobile bind`](https://pkg.go.dev/golang.org/x/mobile/cmd/gomobile)
-instead of shelling out to the CLI binary. See [openflux-server](https://github.com/wlruscfd/openflux-server)'s
-`bridge/` (the gomobile entry point) and `gateway/` (turns the Android `VpnService` TUN file
-descriptor into TCP connections dialed through the tunnel — the system-wide-capture counterpart to
-that repo's `socks5/` on desktop).
+## Возможности
 
-## One-time setup
+- **Два режима работы:** системный VPN (`OpenFluxVpnService`, быстрая плитка `OpenFluxTileService`) или локальный SOCKS5-прокси (по умолчанию `127.0.0.1:1080`, порт настраивается).
+- **Раздельное туннелирование:** по приложениям (исключить выбранные / только выбранные) и по доменам/сайтам (`SiteSplitTunnelScreen`).
+- **Профили и ссылки:** ручные профили и ключи панели управления, автовыбор живого профиля (`ProfileBalancer`), импорт/экспорт `openflux://import?data=...` и QR-сканер, опциональное E2E-шифрование по токену ключа.
+- **Транспорты:** по умолчанию `dion` (`dion_guests` 1–4 потока), а также `mailru`, `mts`, `telemost`, `ktalk`, `cupsonline`, `avito`, `bitrix`, `pruffme`, `ok`, `script` и динамические подписанные пакеты из [openflux-transports](https://github.com/wlruscfd/openflux-transports) (`catalog.json`). Устаревшие типы (`yandex`, `vyandex`/`volga`, `yandex_multistream`, `boards`, `oneme`/`max`, `direct`) отклоняются при импорте и подключении.
+- **Развёртывание и капча:** встроенная вкладка SSH-деплоя серверов (через `openflux-deploy`), WebView-решение капчи / вход OK и отправка cookies на выходной узел.
 
-You need an Android SDK + NDK (NDK version 27.x; see
-[openflux-server](https://github.com/wlruscfd/openflux-server)'s README for the exact version).
+## Быстрый старт и сборка
 
-```bash
-export ANDROID_HOME="/path/to/your/Android/sdk"
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<version>"
-```
-
-## Build
-
-From the Android repository root, set the path to the Go repository. In the shared workspace use `../server`. The script builds `bridge/` into `app/libs/openflux.aar`.
+Требуются Android SDK 35, JDK 17 и готовый `app/app/libs/openflux.aar` (уже присутствует для сборки APK или пересобирается из `server/bridge/`):
 
 ```bash
-SERVER_DIR=../server
-LIBS_DIR="$PWD/app/libs"
-(cd "$SERVER_DIR" && bash build_android_aar.sh "$LIBS_DIR") && ./gradlew :app:assembleDebug
+# 1. При изменении Go-ядра пересобрать openflux.aar из ../server
+(cd ../server && bash build_android_aar.sh ../app/app/libs)
+
+# 2. Собрать debug APK (app/app/build/outputs/apk/debug/app-debug.apk)
+./gradlew :app:assembleDebug
 ```
 
-The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
+Из корня рабочего пространства OpenFlux для воспроизводимой сборки AAR: `./tools/Build-Component.ps1 -Component aar -Source server`. Для release-сборки (`./gradlew :app:assembleRelease`) нужен файл подписи `keystore/keystore.properties` (вне Git).
 
-## What's not supported yet
+## Проверка
 
-- Legacy transport types removed in this release are no longer built in. Old profiles that still
-  reference them open with a legacy warning and cannot connect until a supported transport is
-  selected.
-- Generic UDP/QUIC passthrough — only TCP and DNS-over-TCP (for UDP/53) are relayed. Most
-  software still works because it falls back to TCP, but HTTP/3 and UDP-only apps/games won't
-  connect over the tunnel yet.
-- IPv6 data path — IPv6 traffic is routed into the tunnel (so it doesn't leak outside it) but is
-  then simply dropped rather than relayed.
-
-## Connection modes
-
-The Home screen offers two ways to route traffic through the active profile:
-
-- **VPN (default)** — `OpenFluxVpnService` captures the whole device via Android's `VpnService`,
-  same as before. Needs the system VPN consent prompt once.
-- **Local SOCKS5 proxy** — `OpenFluxSocks5Service` runs a plain TCP CONNECT SOCKS5 proxy (no auth)
-  on `127.0.0.1` (port configurable in Settings, default 1080) through the same transport, with no
-  VpnService/TUN/consent prompt at all - only whatever app you explicitly point at that address is
-  routed through it, everything else on the device keeps its normal route. The counterpart to the
-  desktop client's `--socks5` mode - see [openflux-server](https://github.com/wlruscfd/openflux-server)'s
-  `socks5/` package. A SOCKS5 CONNECT target's hostname is resolved by the device's normal DNS
-  resolver before the connection reaches the tunnel - only the resulting IP traffic is tunneled, not
-  the DNS lookup itself. Mutually exclusive with VPN mode: starting one while the other is active
-  fails outright.
-
-## Split tunneling
-
-Both kinds are configured globally (Settings) and apply to every profile:
-
-- **Per-app** — the system VPN filters whole apps (Android's `VpnService` per-app routing).
-- **Per-site** — the gateway routes by website instead: exclude a domain from the tunnel, or tunnel
-  only the listed domains. Sites are identified by their TLS SNI, with the gateway's DNS cache
-  covering SNI-less connections.
-
-## Profiles
-
-Each profile is either:
-- **Access key** — a [controlplane](https://github.com/wlruscfd/openflux-server/tree/main/controlplane)
-  base URL + key token. The app resolves this to a document or room URL and transport via
-  `POST /v1/resolve` (through `mobile.Mobile.resolveKey`) each time it connects, so the actual doc
-  URL is never stored on-device.
-- **Manual** — a raw document or room URL for a supported transport, for testing against your own
-  exit node the way the desktop CLI's `--url` flag works. New profiles default to DION; choose
-  another supported transport in the editor.
-
-Only one profile can be connected at a time (matches how a device has one active VPN connection).
-Secrets (key token / doc URL) are stored in `EncryptedSharedPreferences`, backed by the Android
-Keystore — never in the plain Room database alongside the rest of a profile's settings.
-
-## Importing a profile from a link
-
-`ProfileDeepLink.kt` implements `openflux://import?data=<base64url-json>` — tapping such a link
-(from a browser, another app, or a QR code that encodes it) opens the app straight to the profile
-editor, pre-filled from the link, for the user to review and save. Nothing is saved or connected
-automatically, since the link is BROWSABLE and could come from an untrusted source. The JSON
-payload (before base64url-encoding, no padding):
-
-```json
-{
-  "name": "My profile",
-  "mode": "key",
-  "control_url": "https://control.example.com",
-  "key_token": "key_...",
-  "transport": "dion",
-  "doc_url": "",
-  "mtu": 1400,
-  "dns_upstream": "77.88.8.8",
-  "auto_reconnect": true
-}
+```bash
+./gradlew :app:compileDebugKotlin :app:testDebugUnitTest
 ```
 
-`transport` only matters when `mode` is `"manual"` - see `ManualTransport` in `data/Profile.kt`.
-Supported wire names are `dion`, `ktalk`, `telemost`, `mailru`, `mts`, `cupsonline`, `avito`,
-`bitrix`, `pruffme`, `ok`, `script`, plus custom catalog ids; links that name a removed legacy
-transport are rejected on import, other catalog ids are treated as dynamic transports, and an
-empty or invalid name falls back to `dion`. A `"key"`-mode profile's transport comes from
-controlplane itself, not the link.
+Также пакет DION в assets (`app/app/src/main/assets/transports/dion.flux`) проверяется из [openflux-transports](https://github.com/wlruscfd/openflux-transports): `python tools/check.py --app ../app`.
 
-`ProfileDeepLink.buildUri(profile)` builds the matching URI from a `Profile`, for whatever
-generates these links (e.g. the controlplane admin panel or the ingest API's response).
+## Структура
 
-## Contributors
+| Путь | Назначение |
+| --- | --- |
+| `app/src/main/java/org/openflux/app/data/` | Модели профилей (`Profile`, `ProfileDeepLink`), настройки, балансировщик, автообновление транспортов |
+| `app/src/main/java/org/openflux/app/vpn/` | VPN/SOCKS5-сервисы, машина состояний подключения, health-check и callback Go-моста |
+| `app/src/main/java/org/openflux/app/ui/` | Экраны Jetpack Compose (дом, логи, профили/QR, SSH-деплой, настройки/split-tunnel) |
+| `app/src/main/java/org/openflux/app/deploy/` | Клиентский оркестратор SSH-установки VPS |
+| `app/src/main/assets/transports/` | Встроенный подписанный пакет `dion.flux` и публичный ключ подписи |
+| `app/libs/` | Скомпилированный `openflux.aar` |
 
-- [FLAT447](https://github.com/FLAT447) — fixed split tunneling only listing system apps
-  ([#1](https://github.com/wlruscfd/openflux-app/pull/1)); added Material You dynamic color and
-  reworked the home screen UI ([#2](https://github.com/wlruscfd/openflux-app/pull/2)).
+## Ограничения
+
+- **IPv4 внутри VPN:** Go `gateway` принимает в gVisor только IPv4 (`TCP`/`UDP` + DNS-перехват); пакеты IPv6 отбрасываются (fail-closed) во избежание утечек мимо туннеля.
+- **ABI релизного APK:** `app/build.gradle.kts` ограничивает `ndk.abiFilters` архитектурой `arm64-v8a`.
+- **Публичных узлов нет:** нужен собственный выходной узел или рабочая ссылка комнаты/документа. Учёт трафика и управление ключами зависят от панели `controlplane` в `openflux-server`.
+
+## Лицензия и благодарности
+
+GNU General Public License v3.0 or later ([LICENSE](LICENSE), [COPYRIGHT](COPYRIGHT), [NOTICE](NOTICE)). Репозиторий форка: [wlruscfd/openflux-app](https://github.com/wlruscfd/openflux-app); опирается на идеи [damnurmum/OpenFlux-Android](https://github.com/damnurmum/OpenFlux-Android) и ядро [p1neappleXpress/OpenFlux](https://github.com/p1neappleXpress/OpenFlux).
