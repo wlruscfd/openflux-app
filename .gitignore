@@ -19,6 +19,7 @@
 # not checked in, same as any other compiled binary.
 app/libs/*.aar
 app/libs/*-sources.jar
+app/libs/openflux.build-info.json
 
 app/build/
 
