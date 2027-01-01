@@ -22,4 +22,6 @@ app/libs/*-sources.jar
 
 app/build/
 
+/release_build.log
+
 .kotlin/
